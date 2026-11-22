@@ -125,7 +125,7 @@ private fun AvailableUpdate(
         UpdateDownloadStatus.InstallCancelled -> DownloadError(
             "Instalacja została anulowana.",
             if (state.canRetryInstallation) onInstall else onDownload,
-            if (state.canRetryInstallation) "Zainstaluj ponownie" else "Pobierz ponownie"
+            if (state.canRetryInstallation) "Ponów instalację" else "Pobierz ponownie"
         )
         UpdateDownloadStatus.InstallFailed -> DownloadError("Nie udało się zainstalować aktualizacji.", onDownload)
     }

@@ -111,7 +111,7 @@ class UpdateScreenTest {
         )
 
         composeTestRule.onNodeWithText("Instalacja została anulowana.").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Zainstaluj ponownie").performClick()
+        composeTestRule.onNodeWithText("Ponów instalację").performClick()
         assertEquals(1, installCalls)
         assertEquals(0, downloadCalls)
 
