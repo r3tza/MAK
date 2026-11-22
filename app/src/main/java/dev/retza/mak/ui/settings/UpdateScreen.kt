@@ -122,16 +122,24 @@ private fun AvailableUpdate(
         UpdateDownloadStatus.WrongPackage -> DownloadError("Plik zawiera inną aplikację.", null)
         UpdateDownloadStatus.NotNewer -> DownloadError("Pobrana wersja nie jest nowsza.", null)
         UpdateDownloadStatus.WrongSignature -> DownloadError("Podpis aktualizacji jest inny.", null)
-        UpdateDownloadStatus.InstallCancelled -> DownloadError("Instalacja została anulowana.", onDownload)
+        UpdateDownloadStatus.InstallCancelled -> DownloadError(
+            "Instalacja została anulowana.",
+            if (state.canRetryInstallation) onInstall else onDownload,
+            if (state.canRetryInstallation) "Zainstaluj ponownie" else "Pobierz ponownie"
+        )
         UpdateDownloadStatus.InstallFailed -> DownloadError("Nie udało się zainstalować aktualizacji.", onDownload)
     }
 }
 
 // Temporary failures can be retried; a file from another package, older version or signing key cannot.
 @Composable
-private fun DownloadError(message: String, onRetry: (() -> Unit)?) {
+private fun DownloadError(
+    message: String,
+    onRetry: (() -> Unit)?,
+    retryLabel: String = "Pobierz ponownie"
+) {
     MakNoteBanner(title = null, subtitle = message, role = MakNoteRole.Error)
-    onRetry?.let { MakSecondaryAction("Pobierz ponownie", it) }
+    onRetry?.let { MakSecondaryAction(retryLabel, it) }
 }
 
 /** `update.json` notes hold one change per line; older releases may have none. */

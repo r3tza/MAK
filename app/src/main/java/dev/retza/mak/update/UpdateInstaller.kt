@@ -92,7 +92,9 @@ class UpdateInstallReceiver : BroadcastReceiver(), KoinComponent {
             PackageInstaller.STATUS_FAILURE_ABORTED -> eventStore.emit(InstallEvent.Cancelled)
             else -> eventStore.emit(InstallEvent.Failure(intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)))
         }
-        if (status != PackageInstaller.STATUS_PENDING_USER_ACTION) {
+        if (status != PackageInstaller.STATUS_PENDING_USER_ACTION &&
+            status != PackageInstaller.STATUS_FAILURE_ABORTED
+        ) {
             intent.getStringExtra(EXTRA_APK_PATH)?.let(::File)?.delete()
         }
     }

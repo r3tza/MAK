@@ -2,6 +2,13 @@
 
 Najnowsze wpisy są u góry. Czytaj kilka ostatnich przy rozpoczynaniu pracy. Trwałe reguły są w `PRODUCT.md`, `DOMAIN.md`, `FEATURES.md`, `ARCHITECTURE.md` i `STACK.md`. Archiwum jest zapisem historii, nie źródłem bieżącego statusu.
 
+## 2026-11-22: Ponowienie anulowanej instalacji (I-113)
+
+- Zlecenie użytkownika z 2026-11-15 obejmowało zaplanowanie zachowania pobranego APK. Plan przyjął limit 180 sekund od anulowania i ponowienie w czasie życia `UpdateViewModel`.
+- Wykonanie przez Lunę na zlecenie użytkownika. Plik pozostaje po anulowaniu. Ponowienie sprawdza wersję, sumę SHA-256 i termin przed uruchomieniem instalatora. Po upływie limitu lub utracie pliku ekran oferuje ponowne pobranie.
+- Na `Medium_Phone_2` (Android 16, 2048 MiB RAM) agent nadrzędny przyznał zgodę w ustawieniach Androida, anulował instalację zgodnie podpisanego APK debug i ponownie otworzył systemowy instalator offline. Po następnym anulowaniu i 180 sekundach pojawiło się „Pobierz ponownie”. Osobny przebieg potwierdził zmianę wersji z 1 na 2 i usunięcie APK przez odbiornik instalatora. Zrzuty w obu motywach przy 320 dp są w `build/qa-i113/screens`.
+- Przeszły filtrowane testy JVM, `UpdateScreenTest` na emulatorze oraz próby sprzątania osieroconych plików, obszaru dotyku i focusu klawiatury przy tekście 200%. Odbiór podpisanego wydania na telefonie pozostaje otwarty.
+
 ## 2026-11-11: Trwające zajęcia gradientem koloru kierunku (I-112)
 
 - Decyzja użytkownika: trwające zajęcia na „Dzisiaj”, listach wybranego dnia „Planu” i w widgecie mają gradient koloru kierunku oraz tekst „Teraz”. Użytkownik zaakceptował makietę `gradient-kierunku.html`. Zmiana zastępuje wcześniejszą propozycję „Następne” w widgecie i dopuszcza gradient jako wyjątek od jego zakazu. Wykonanie nie dodaje alarmów początku ani końca zajęć ani odświeżania widgetu co minutę.
@@ -175,16 +182,4 @@ Najnowsze wpisy są u góry. Czytaj kilka ostatnich przy rozpoczynaniu pracy. Tr
 - Decyzja użytkownika: testować tylko zmieniony zakres bez pełnego zestawu aplikacji; uruchamiać najwyżej jeden emulator naraz z 2048 MiB RAM; nie wykonywać push, nie otwierać pull requestów ani nie publikować bez wyraźnego polecenia. Zasady zapisano w `AGENTS.md`, `STACK.md` i `WORKFLOW.md`. PLAN I-69 opisuje telefon fizyczny albo dwa osobne stany klienta na AVD uruchamianych sekwencyjnie, po całkowitym zatrzymaniu poprzedniego emulatora; oba korzystają ze wspólnego stanu Drive. Nie zmieniono klasyfikacji HTTP 403 ani pytań o prywatność.
 - Decyzja agenta na zlecenie użytkownika: zamknąć I-70 po recenzji oraz zachować I-69 jako osobny odbiór rzeczywistego konta. Wyniki i granice weryfikacji zapisano w `QUEUE.md` i `KNOWN_ISSUES.md`.
 
-
 Limit: 20 wpisów datowanych. Przy dodaniu kolejnego przenieś najstarszy do `log_archive/<rok>.md` w tym samym commicie. Zachowaj treść i kolejność archiwizowanych wpisów.
-
-## 2026-09-30: Opcjonalna synchronizacja Google jednym plikiem (I-68, I-69)
-
-- Decyzja użytkownika: opcjonalna synchronizacja planu przez konto Google jako rozszerzenie po MVP (`PRODUCT.md`, `STACK.md`, `ARCHITECTURE.md`). Cały plan jest jednym plikiem w formacie eksportu JSON w ukrytym folderze aplikacji na Dysku. Zmiana tylko po jednej stronie jest przyjmowana, a zmiana po obu stronach wymaga wyboru wersji telefonu albo Dysku. Odrzucona wersja trafia do lokalnego archiwum z eksportem. Pobrany plan czeka na zamknięcie otwartego formularza. Szczegóły: `SYNC.md`.
-- Odrzucone przez użytkownika jako nadmiar dla tej aplikacji: wcześniejszy projekt agenta ze scalaniem pojedynczych wpisów, historią niezmiennych wersji, stabilnymi identyfikatorami w osobnej tabeli, ręcznym dopasowaniem przy pierwszym połączeniu i ochroną każdego formularza przed zmianą w tle. Dodawał około 11 tys. linii; jego kod jest zachowany lokalnie w gałęzi `backup/google-sync-merge-design`.
-- Koszt: zmiany z dwóch telefonów wprowadzone między synchronizacjami nie łączą się. Drive nie ma warunkowego zapisu, więc przy niemal równoczesnym wysłaniu wygrywa późniejszy zapis, a druga wersja zostaje w archiwum telefonu.
-- Wejście do synchronizacji: wiersz „Synchronizacja Google” w sekcji „Dane” oraz akcja „Pobierz plan z konta Google” w stanie pustym. Propozycja agenta zamiast osobnego kroku kreatora, zaakceptowana przez użytkownika 2026-10-01.
-- Decyzja użytkownika o testach: ograniczyć je do przypadków brzegowych i testów wnoszących realną wartość (`STACK.md`, sekcja 5).
-- Ograniczenie: użytkownik potwierdził brak projektu Google Cloud. Rzeczywiste logowanie i dwa telefony to I-69.
-
-

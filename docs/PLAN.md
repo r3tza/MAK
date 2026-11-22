@@ -1,6 +1,6 @@
 # Plan
 
-Najbliższy zakres: I-113, plan na polecenie użytkownika z 2026-11-15. Implementacja nie jest rozpoczęta. Poprzedni zakres I-112 jest wydany w 0.5.0; otwarte odbiory pozostają w `QUEUE.md`.
+Najbliższy zakres: I-113, plan na polecenie użytkownika z 2026-11-15. Kod jest wykonany. Status odbioru jest w `QUEUE.md`. Poprzedni zakres I-112 jest wydany w 0.5.0; otwarte odbiory pozostają w `QUEUE.md`.
 
 Gałąź `task/I-113-update-install-and-notifications` od `origin/main` z 2026-11-19. Użytkownik 2026-11-22 zaakceptował powiadomienie o dostępnej aktualizacji raz na wersję i otwieranie ekranu „Aktualizacja” po jego dotknięciu. Przed implementacją ustal, kiedy aplikacja ma sprawdzać dostępność wersji na potrzeby powiadomienia. To osobny zakres na tej samej gałęzi. Nie wypychaj gałęzi bez polecenia użytkownika.
 
@@ -13,6 +13,8 @@ Zasady dla wykonawcy:
 - Po kroku zaktualizuj wiersz zadania w `QUEUE.md` (status i krótkie „Zrobione: główne klasy i testy”).
 
 ## 1. Zachowaj APK po anulowaniu instalacji przez trzy minuty (I-113)
+
+Kod jest wykonany. Stan odbioru jest w `QUEUE.md`.
 
 Cel: po anulowaniu systemowej instalacji pozwól ponowić ją z pobranego APK przez 180 sekund od otrzymania wyniku anulowania. Ponowienie ma działać bez pobierania APK i bez sprawdzania wydania w sieci. Przed przekazaniem pliku instalatorowi ponownie użyj istniejącej weryfikacji. Po upływie limitu albo utracie pliku zaoferuj pobranie. Zachowaj obecny układ ekranu.
 

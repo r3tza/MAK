@@ -20,6 +20,7 @@ import dev.retza.mak.update.UpdateInfo
 import dev.retza.mak.update.UpdateUiState
 import dev.retza.mak.ui.theme.MAKTheme
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -94,6 +95,33 @@ class UpdateScreenTest {
         composeTestRule.onNodeWithContentDescription("Błąd: Plik zawiera inną aplikację.").assertExists()
     }
 
+    @Test
+    fun cancelledInstallSwitchesFromRetryInstallToRedownload() {
+        var installCalls = 0
+        var downloadCalls = 0
+        val currentState = androidx.compose.runtime.mutableStateOf(state(
+            checkStatus = UpdateCheckStatus.Available,
+            availableUpdate = release,
+            downloadStatus = UpdateDownloadStatus.InstallCancelled
+        ).copy(canRetryInstallation = true))
+        show(
+            stateProvider = { currentState.value },
+            onInstall = { installCalls++ },
+            onDownload = { downloadCalls++ }
+        )
+
+        composeTestRule.onNodeWithText("Instalacja została anulowana.").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Zainstaluj ponownie").performClick()
+        assertEquals(1, installCalls)
+        assertEquals(0, downloadCalls)
+
+        currentState.value = currentState.value.copy(canRetryInstallation = false)
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Pobierz ponownie").performClick()
+        assertEquals(1, installCalls)
+        assertEquals(1, downloadCalls)
+    }
+
     private val release = UpdateInfo(
         200,
         "0.2.0",
@@ -116,19 +144,22 @@ class UpdateScreenTest {
     )
 
     private fun show(
-        state: UpdateUiState,
+        state: UpdateUiState? = null,
+        stateProvider: (() -> UpdateUiState)? = null,
         onCheck: () -> Unit = {},
         onDownload: () -> Unit = {},
-        onCancel: () -> Unit = {}
+        onCancel: () -> Unit = {},
+        onInstall: () -> Unit = {}
     ) {
         composeTestRule.setContent {
             MAKTheme() {
                 Box(Modifier.width(320.dp).height(900.dp)) {
                     UpdateScreen(
-                        state = state,
+                        state = stateProvider?.invoke() ?: requireNotNull(state),
                         onCheckNow = onCheck,
                         onDownload = onDownload,
-                        onCancelDownload = onCancel
+                        onCancelDownload = onCancel,
+                        onInstall = onInstall
                     )
                 }
             }
