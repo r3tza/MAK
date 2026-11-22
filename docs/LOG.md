@@ -2,6 +2,13 @@
 
 Najnowsze wpisy są u góry. Czytaj kilka ostatnich przy rozpoczynaniu pracy. Trwałe reguły są w `PRODUCT.md`, `DOMAIN.md`, `FEATURES.md`, `ARCHITECTURE.md` i `STACK.md`. Archiwum jest zapisem historii, nie źródłem bieżącego statusu.
 
+## 2026-11-22: Powiadomienia o dostępnej aktualizacji (I-116)
+
+- Decyzja użytkownika z 2026-11-22. Powiadomienie pojawia się raz na wersję i po dotknięciu otwiera ekran „Aktualizacja”. Aplikacja korzysta z obecnego automatycznego sprawdzania przy uruchomieniu.
+- Wykonanie przez Lunę na zlecenie użytkownika. Zapis `versionCode` po publikacji w `UpdatePreferences`. Osobny kanał „Aktualizacje aplikacji” i dotknięcie obsługiwane w `MainActivity`. Gdy brakuje informacji o wydaniu, ekran odczytuje je z istniejącego źródła aktualizacji.
+- Test `UpdateAvailabilityNotifierTest` na `Medium_Phone_2` sprawdził publikację systemową, wersję zapamiętaną w DataStore, powiadomienie o nowszej wersji i otwarcie „Aktualizacji” przed uruchomieniem aktywności oraz gdy już działała. Ręcznie sprawdzono wydanie 0.5.0 z GitHub Releases, otwarcie jego szczegółów po zakończeniu procesu i brak drugiego powiadomienia przy kolejnym starcie.
+- Przeszło 29 filtrowanych testów JVM oraz `lintDebug`. Lint zgłosił dotychczasowe ostrzeżenie `UseKtx` w `MakTodayWidget.kt`. Odbiór podpisanego wydania na telefonie pozostaje otwarty.
+
 ## 2026-11-22: Ponowienie anulowanej instalacji (I-113)
 
 - Zlecenie użytkownika z 2026-11-15 obejmowało zaplanowanie zachowania pobranego APK. Plan przyjął limit 180 sekund od anulowania i ponowienie w czasie życia `UpdateViewModel`.
@@ -175,11 +182,5 @@ Najnowsze wpisy są u góry. Czytaj kilka ostatnich przy rozpoczynaniu pracy. Tr
 - Decyzja użytkownika: zamknąć wszystkie odbiory poza O-04 (powiadomienia), O-08 (tryb tabletowy) i O-09 (kopia Google), bo aplikacja działa u kilku osób. Otwarte zostają też zadania, których odbiór należy do tych scenariuszy: I-14 (O-09) oraz I-44 do I-47 (O-08). Notatki wydania 0.3.0 zaakceptował użytkownik.
 - Decyzja użytkownika: I-49 (pierwsze publiczne wydanie) i O-07 (odbiór aktualizacji) są zamknięte, bo aplikację zainstalowało i używa kilka osób.
 - Decyzja użytkownika: opis przełącznika automatycznego sprawdzania aktualizacji w stanie włączonym brzmi tylko „Sprawdzanie raz dziennie.” (I-74), bo informacje o połączeniu z GitHubem należą do polityki prywatności.
-
-## 2026-10-02: Zasady testów i publikacji oraz poprawki synchronizacji (I-70)
-
-- Fakty: Sześć poprawek zlecił użytkownik; subagenci Luna je zaimplementowali, a rodzic zrecenzował i zaakceptował. Kontrole Task 1/2: `JsonExportCodecTest` 5/5, Room 7/7, `PlanEditingTest` 3/3 i pięć klas edytorów 103/103; Task 3: 48 testów JVM, 10 testów `SyncViewModelTest` i `lintDebug`. Prawdziwe OAuth i Drive nie były testowane; I-69 pozostaje zablokowane do konfiguracji Google Cloud i udziału użytkownika.
-- Decyzja użytkownika: testować tylko zmieniony zakres bez pełnego zestawu aplikacji; uruchamiać najwyżej jeden emulator naraz z 2048 MiB RAM; nie wykonywać push, nie otwierać pull requestów ani nie publikować bez wyraźnego polecenia. Zasady zapisano w `AGENTS.md`, `STACK.md` i `WORKFLOW.md`. PLAN I-69 opisuje telefon fizyczny albo dwa osobne stany klienta na AVD uruchamianych sekwencyjnie, po całkowitym zatrzymaniu poprzedniego emulatora; oba korzystają ze wspólnego stanu Drive. Nie zmieniono klasyfikacji HTTP 403 ani pytań o prywatność.
-- Decyzja agenta na zlecenie użytkownika: zamknąć I-70 po recenzji oraz zachować I-69 jako osobny odbiór rzeczywistego konta. Wyniki i granice weryfikacji zapisano w `QUEUE.md` i `KNOWN_ISSUES.md`.
 
 Limit: 20 wpisów datowanych. Przy dodaniu kolejnego przenieś najstarszy do `log_archive/<rok>.md` w tym samym commicie. Zachowaj treść i kolejność archiwizowanych wpisów.

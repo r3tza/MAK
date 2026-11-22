@@ -3,6 +3,7 @@ package dev.retza.mak.update
 import dev.retza.mak.ui.MainDispatcherRule
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -60,6 +61,26 @@ class UpdateViewModelTest {
     }
 
     @Test
+    fun automaticAvailableCheckDelegatesNotificationAfterResult() = runTest {
+        val info = validInfo()
+        val preferences = InMemoryUpdatePreferences().apply { state.value = UpdatePreferenceState(automaticChecks = true) }
+        val sent = mutableListOf<UpdateInfo>()
+        val viewModel = testUpdateViewModel(
+            checker = UpdateCheckService { UpdateCheckResult.Checked(UpdateAvailability.Available(info)) },
+            appInfoProvider = appInfo("0.1.0"),
+            preferences = preferences,
+            availabilityNotification = UpdateAvailabilityNotification {
+                sent += it
+                true
+            }
+        )
+
+        viewModel.checkAutomatically()
+        advanceUntilIdle()
+        assertEquals(listOf(info), sent)
+    }
+
+    @Test
     fun ignoresSecondCheckWhileFirstIsRunning() = runTest {
         val gate = CompletableDeferred<Unit>()
         var calls = 0
@@ -79,6 +100,39 @@ class UpdateViewModelTest {
         gate.complete(Unit)
         advanceUntilIdle()
         assertEquals(UpdateCheckStatus.UpToDate, viewModel.state.value.checkStatus)
+    }
+
+    @Test
+    fun manualLookupSupersedesAnInFlightAutomaticLookup() = runTest {
+        val autoGate = CompletableDeferred<Unit>()
+        val firstInfo = validInfo()
+        val manualInfo = firstInfo.copy(versionCode = firstInfo.versionCode + 1)
+        var calls = 0
+        val preferences = InMemoryUpdatePreferences().apply {
+            state.value = UpdatePreferenceState(automaticChecks = true)
+        }
+        val viewModel = testUpdateViewModel(
+            checker = UpdateCheckService {
+                calls++
+                if (calls == 1) {
+                    autoGate.await()
+                    UpdateCheckResult.Checked(UpdateAvailability.Available(firstInfo))
+                } else {
+                    UpdateCheckResult.Checked(UpdateAvailability.Available(manualInfo))
+                }
+            },
+            appInfoProvider = appInfo("0.1.0"),
+            preferences = preferences
+        )
+
+        viewModel.checkAutomatically()
+        assertEquals(1, calls)
+        viewModel.checkNowImmediately()
+        mainDispatcher.scheduler.runCurrent()
+
+        assertEquals(2, calls)
+        assertEquals(manualInfo, viewModel.state.value.availableUpdate)
+        autoGate.complete(Unit)
     }
 
     @Test
@@ -473,6 +527,7 @@ private fun testUpdateViewModel(
     installEvents: InstallEventStore = InstallEventStore(),
     clock: Clock = Clock.systemUTC(),
     preferences: InMemoryUpdatePreferences = InMemoryUpdatePreferences(),
+    availabilityNotification: UpdateAvailabilityNotification = UpdateAvailabilityNotification { false }
 ) = UpdateViewModel(
     checker = checker,
     appInfoProvider = appInfoProvider,
@@ -481,6 +536,9 @@ private fun testUpdateViewModel(
     installer = installer,
     installEvents = installEvents,
     preferences = preferences,
+    availabilityNotifier = UpdateAvailabilityNotification { info ->
+        if (preferences.state.first().automaticChecks) availabilityNotification.notifyIfNeeded(info) else false
+    },
     clock = clock,
     releaseNotes = releaseNotes
 )
@@ -506,6 +564,9 @@ private class InMemoryUpdatePreferences : UpdatePreferences {
     override suspend fun recordAutomaticCheck(timeMillis: Long) =
         state.update { it.copy(lastAutomaticCheckMillis = timeMillis) }
     override suspend fun dismiss(versionCode: Long) = state.update { it.copy(dismissedVersionCode = versionCode) }
+    override suspend fun recordNotified(versionCode: Long) = state.update {
+        it.copy(notifiedVersionCodes = it.notifiedVersionCodes + versionCode)
+    }
 }
 
 private fun appInfo(versionName: String) = InstalledAppInfoProvider {

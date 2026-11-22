@@ -55,6 +55,7 @@ class UpdateViewModel(
     private val installer: UpdateInstaller,
     installEvents: InstallEventStore,
     private val preferences: UpdatePreferences,
+    private val availabilityNotifier: UpdateAvailabilityNotification,
     private val clock: Clock,
     releaseNotes: ReleaseNotesProvider
 ) : ViewModel() {
@@ -68,6 +69,7 @@ class UpdateViewModel(
     )
     val state: StateFlow<UpdateUiState> = mutableState.asStateFlow()
     private var checkJob: Job? = null
+    private var automaticCheckActive = false
     private var downloadJob: Job? = null
     private data class VerifiedApk(val file: File, val versionCode: Int, val sha256: String)
     private var verifiedApk: VerifiedApk? = null
@@ -123,6 +125,7 @@ class UpdateViewModel(
 
     fun checkAutomatically() {
         if (checkJob?.isActive == true || mutableState.value.downloadStatus == UpdateDownloadStatus.Installing) return
+        automaticCheckActive = true
         checkJob = viewModelScope.launch {
             val pref = preferences.state.first()
             val now = clock.millis()
@@ -141,6 +144,16 @@ class UpdateViewModel(
                 clearVerifiedFile(delete = true)
                 mutableState.update { it.copy(canRetryInstallation = false, downloadStatus = UpdateDownloadStatus.Idle) }
             }
+            val available = (result as? UpdateCheckResult.Checked)?.availability as? UpdateAvailability.Available
+            if (available != null) {
+                try {
+                    availabilityNotifier.notifyIfNeeded(available.info)
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // Notification failures do not change the update check result.
+                }
+            }
         }
     }
 
@@ -155,6 +168,7 @@ class UpdateViewModel(
 
     fun checkNow() {
         if (checkJob?.isActive == true || mutableState.value.downloadStatus == UpdateDownloadStatus.Installing) return
+        automaticCheckActive = false
         val currentAvailableUpdate = mutableState.value.availableUpdate
         checkJob = viewModelScope.launch {
             mutableState.update {
@@ -171,6 +185,14 @@ class UpdateViewModel(
                 mutableState.update { it.copy(canRetryInstallation = false, downloadStatus = UpdateDownloadStatus.Idle) }
             }
         }
+    }
+
+    fun checkNowImmediately() {
+        if (checkJob?.isActive == true) {
+            if (!automaticCheckActive) return
+            checkJob?.cancel()
+        }
+        checkNow()
     }
 
     fun downloadUpdate() {

@@ -1,8 +1,8 @@
 # Plan
 
-Najbliższy zakres: I-113, plan na polecenie użytkownika z 2026-11-15. Kod jest wykonany. Status odbioru jest w `QUEUE.md`. Poprzedni zakres I-112 jest wydany w 0.5.0; otwarte odbiory pozostają w `QUEUE.md`.
+Najbliższy zakres obejmuje ponowienie anulowanej instalacji (I-113) i powiadomienie o dostępnej aktualizacji (I-116). Poprzedni zakres I-112 jest wydany w 0.5.0. Otwarte odbiory pozostają w `QUEUE.md`.
 
-Gałąź `task/I-113-update-install-and-notifications` od `origin/main` z 2026-11-19. Użytkownik 2026-11-22 zaakceptował powiadomienie o dostępnej aktualizacji raz na wersję i otwieranie ekranu „Aktualizacja” po jego dotknięciu. Przed implementacją ustal, kiedy aplikacja ma sprawdzać dostępność wersji na potrzeby powiadomienia. To osobny zakres na tej samej gałęzi. Nie wypychaj gałęzi bez polecenia użytkownika.
+Gałąź `task/I-113-update-install-and-notifications` od `origin/main` z 2026-11-19. Użytkownik 2026-11-22 zaakceptował powiadomienie raz na wersję, otwieranie ekranu „Aktualizacja” po dotknięciu i użycie istniejącego sprawdzania przy uruchomieniu.
 
 Zasady dla wykonawcy:
 
@@ -62,3 +62,24 @@ Weryfikacja:
 5. Uruchom `py scripts/check_map.py` i przejrzyj diff. Wymagany kod zakończenia kontroli dokumentacji: 0.
 
 Kryterium zakończenia: anulowanie rzeczywistej instalacji zachowuje APK i przez 180 sekund pozwala ponowić instalację bez sieci. Po terminie, utracie pliku albo zmianie wydania stary APK nie jest instalowany. Testy JVM i Compose przechodzą, zrzuty potwierdzają poprawny przycisk, a cykl życia pliku jest sprawdzony na urządzeniu. Oddziel gotową implementację od niewykonanego odbioru.
+
+## 2. Powiadom o dostępnej aktualizacji raz na wersję (I-116)
+
+Kod jest wykonany. Stan odbioru jest w `QUEUE.md`.
+
+Cel. Po automatycznym sprawdzeniu przy uruchomieniu pokaż systemowe powiadomienie o kompatybilnej aktualizacji. Dotknięcie powiadomienia otwiera ekran „Aktualizacja”. Obowiązuje istniejący przełącznik „Sprawdzaj przy uruchomieniu” i limit 24 godzin.
+
+Pliki. `update/UpdateViewModel.kt`, `update/UpdatePreferences.kt` i nowy komponent powiadomienia w `update/`. Użyj `MainActivity.kt` i `ui/MakNavHostApp.kt` do obsługi nawigacji. Zaktualizuj testy aktualizacji, `FEATURES.md`, `ARCHITECTURE.md`, `QUEUE.md` i `LOG.md`.
+
+1. Podepnij publikację pod `UpdateViewModel.checkAutomatically()` po wyniku `UpdateAvailability.Available`. Zachowaj ręczne sprawdzanie i baner „Dzisiaj”. Pominięcie banera nie wpływa na powiadomienie.
+2. Sprawdź zgodę systemową oraz kanał „Aktualizacje aplikacji”. Pokaż tytuł „Dostępna aktualizacja MAK” i tekst „Wersja {versionName} jest gotowa do pobrania.”. Użyj ikony `ic_notification`, koloru `mak_poppy` i `PendingIntent` z `FLAG_IMMUTABLE`. Dotknięcie usuwa powiadomienie. Ustaw osobny identyfikator dla powiadomień aktualizatora.
+3. Po publikacji zapisz `versionCode` w `UpdatePreferences`. Odczytuj zapis także po ponownym uruchomieniu procesu. Uporządkuj odczyt, publikację i zapis, żeby równoległe wywołania nie pokazały tej samej wersji dwa razy. Zachowaj możliwość powiadomienia, jeśli wcześniejszą próbę zablokował system.
+4. Dodaj `EXTRA_OPEN_UPDATE` do `MainActivity`. Obsłuż pierwsze uruchomienie i `onNewIntent`. Użyj istniejącej trasy ekranu „Aktualizacja”, z pojedynczą pozycją na szczycie stosu. Gdy informacje o wersji zniknęły po zamknięciu procesu, uruchom `checkNow()` i pokaż istniejące stany wyniku łącznie z możliwością ponowienia.
+
+Testy. Sprawdź tę samą wersję, różne wersje i próbę po zablokowaniu powiadomień. Potwierdź odczyt zapisu przy nowej instancji. Sprawdź, że ręczne sprawdzenie i niekompatybilne wydanie nie publikują powiadomienia. Przejdź na ekran „Aktualizacja” z powiadomienia przy uruchomionej i zamkniętej aplikacji.
+
+Przypadki brzegowe. Domyślnie wyłączona funkcja, przerwa krótsza niż 24 godziny, brak zgody albo wyciszony kanał, ponowne sprawdzenie tej samej wersji, nowa wersja, otwarcie bez sieci, otwarcie z ekranu „Aktualizacja”.
+
+Weryfikacja. Uruchom `gradlew.bat --offline :app:testDebugUnitTest --tests "dev.retza.mak.update.UpdateViewModelTest" --tests "dev.retza.mak.update.UpdatePreferencesTest"`. Na emulatorze uruchom `gradlew.bat --offline connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=dev.retza.mak.ui.UpdateAvailabilityNotifierTest"`. Wykonaj zrzut powiadomienia i sprawdź otwarcie aplikacji po zakończeniu jej procesu. Uruchom `lintDebug` i `py scripts/check_map.py`. Przejrzyj diff.
+
+Kryterium zakończenia. Powiadomienie pojawia się przy istniejącym automatycznym sprawdzeniu, co najwyżej raz na kompatybilną wersję. Następna wersja może mieć własne powiadomienie. Dotknięcie prowadzi na ekran „Aktualizacja” z obu stanów procesu. Android pozwala wyciszyć kanał niezależnie od powiadomień o planie.
