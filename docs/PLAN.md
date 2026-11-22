@@ -2,7 +2,7 @@
 
 Najbliższy zakres: I-113, plan na polecenie użytkownika z 2026-11-15. Implementacja nie jest rozpoczęta. Poprzedni zakres I-112 jest wydany w 0.5.0; otwarte odbiory pozostają w `QUEUE.md`.
 
-Gałąź `task/I-113-update-install-and-notifications` od `origin/main` z 2026-11-19. Na tej samej gałęzi użytkownik planuje kolejne zmiany aktualizatora, w tym powiadomienie o dostępnej aktualizacji; ich zakres wymaga osobnej decyzji i nie należy do tego planu. Nie wypychaj gałęzi bez polecenia użytkownika.
+Gałąź `task/I-113-update-install-and-notifications` od `origin/main` z 2026-11-19. Użytkownik 2026-11-22 zaakceptował powiadomienie o dostępnej aktualizacji raz na wersję i otwieranie ekranu „Aktualizacja” po jego dotknięciu. Przed implementacją ustal, kiedy aplikacja ma sprawdzać dostępność wersji na potrzeby powiadomienia. To osobny zakres na tej samej gałęzi. Nie wypychaj gałęzi bez polecenia użytkownika.
 
 Zasady dla wykonawcy:
 

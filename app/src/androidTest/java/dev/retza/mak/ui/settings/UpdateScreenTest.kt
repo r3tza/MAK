@@ -52,11 +52,17 @@ class UpdateScreenTest {
                 checkStatus = UpdateCheckStatus.Available,
                 availableUpdate = release,
                 downloadStatus = UpdateDownloadStatus.Downloading
-            ).copy(downloadedBytes = 2048, downloadTotalBytes = 4096),
+            ).copy(downloadedBytes = 2_000_000, downloadTotalBytes = 4_000_000),
             onCancel = { cancelled = true }
         )
 
-        composeTestRule.onNodeWithText("Pobrano 2 z 4 KB").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Pobrano", substring = true)
+            .assertIsDisplayed()
+            .assert(SemanticsMatcher("both sizes use MB") { node ->
+                val text = node.config[SemanticsProperties.Text].joinToString(" ")
+                Regex("""Pobrano 2(?:[,.]0+)?[\s\p{Zs}]*MB z 4(?:[,.]0+)?[\s\p{Zs}]*MB""")
+                    .matches(text)
+            })
         composeTestRule.onNodeWithText("Anuluj").performClick()
         assertTrue(cancelled)
     }
