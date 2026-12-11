@@ -17,3 +17,19 @@ Pokaż dni tygodnia jeden pod drugim. Przy każdym dniu podaj godziny pierwszych
 ## Porównanie planu ze znajomym
 
 Wczytaj plan znajomego z pliku jako podgląd i pokaż wolne przedziały wspólne dla obu osób, np. „Środa, 12:30–14:00”. Plan znajomego jest przechowywany osobno od własnego i dostępny tylko do odczytu. [Wcześniejszy opis pomysłu](docs/QUEUE.md#pomysły-do-rozważenia)
+
+## Szybkie wpisywanie kilku zajęć naraz
+
+Przy przepisywaniu harmonogramu z PDF wybierz raz kierunek i rytm zajęć, np. tydzień A. Dodaj kolejne zajęcia w wierszach, sprawdź całe zestawienie w podglądzie i zapisz je razem. Wpisywanie działa także wtedy, gdy PDF jest skanem.
+
+## Wszystkie terminy przedmiotu
+
+Ze szczegółów zajęć otwórz listę terminów przedmiotu w bieżącym semestrze. Pokaż daty i godziny oraz oznacz terminy odwołane, zmienione i przeniesione. Dotknięcie pozycji otwiera jej szczegóły. Na liście można sprawdzić np. datę ostatniego laboratorium.
+
+## Menu dnia na liście planu
+
+W „Planie”, w widoku listy, przytrzymaj dzień, aby otworzyć menu z dodatkowymi opcjami, np. „Oznacz jako dzień wolny”. Menu skraca drogę do działań, które dziś wymagają przejścia do innego ekranu.
+
+## Wspólny przełącznik odwołanych zajęć
+
+Przenieś pole „Pokaż odwołane” z widoku kalendarza w miejsce dostępne w obu widokach „Planu”, np. obok przełącznika Lista/Kalendarz. Dziś, aby zobaczyć odwołane zajęcia na liście, trzeba przejść do kalendarza, zaznaczyć pole i wrócić do listy.
