@@ -110,6 +110,8 @@ Widok listy na telefonie składa się z:
 - daty i oznaczenia A/B widocznego przy przeglądanym tygodniu;
 - akcji „Zmień tydzień A/B”, z wyborem zakresu „Tylko ten tydzień” lub „Od tego tygodnia”; gdy filtr „Wszystkie” obejmuje kilka kalendarzy, wiersz tygodnia nie jest akcją i pokazuje „Wybierz kierunek w polu „Kierunek”, aby zmienić tydzień.”; gdy przeglądany dzień leży poza zakresem kalendarza, którego dotyczy wiersz, wiersz pokazuje samo „Poza semestrem”, bez źródła i bez tej podpowiedzi, i nie jest akcją (I-100); nazwa tygodnia stoi nad źródłem korekty, a przy dużej czcionce „Zmień” przechodzi do osobnej linii;
 - pola wyboru „Kierunek” z opcją „Wszystkie” i poszczególnymi kierunkami, widocznego bez rozwijania dodatkowej sekcji;
+- pola „Pokaż odwołane” pod polem „Kierunek”, nad nagłówkiem wybranego dnia; pole ma wspólny stan z polem w widoku „Kalendarz” (decyzja użytkownika z 2026-12-11, I-119);
+- menu dnia: przytrzymanie dnia w wyborze dnia wybiera ten dzień i otwiera pod nim menu z datą dnia jako nagłówkiem oraz akcjami „Dodaj termin jednorazowy” i „Oznacz jako wolny”, które działają jak akcje pod nagłówkiem dnia w kalendarzu; w dniu, który lista pokazuje jako wolny, menu nie ma „Oznacz jako wolny”; dzień poza semestrem nie otwiera menu; czytnik ekranu dostaje akcję „Opcje dnia” (decyzja użytkownika z 2026-12-11, I-118);
 - listy zajęć posortowanej według godziny;
 - oznaczeń wykrytych kolizji;
 - komunikatu pustego dnia: „Brak zajęć w tym dniu.” przy filtrze „Wszystkie” i „Brak zajęć w tym dniu dla wybranego kierunku.” przy wybranym kierunku; widok „Kalendarz” używa tych samych tekstów (decyzja użytkownika z 2026-10-14, I-100).

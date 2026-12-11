@@ -106,6 +106,8 @@ internal fun NavGraphBuilder.scheduleRoute(
             onShowCancelledChanged = scheduleViewModel::setShowCancelled,
             onAddOneOff = scheduleViewModel::openNewClassForSelectedCalendarDay,
             onMarkFree = scheduleViewModel::markSelectedCalendarDayFree,
+            onListDayAddOneOff = scheduleViewModel::openNewClassForSelectedListDay,
+            onListDayMarkFree = scheduleViewModel::markSelectedListDayFree,
             onOpenClass = onOpenOccurrence,
             onSaveWeekCorrection = scheduleViewModel::saveVisibleWeekOverride,
             onClearWeekCorrection = scheduleViewModel::clearVisibleWeekOverride,

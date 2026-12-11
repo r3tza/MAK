@@ -712,6 +712,29 @@ class ScheduleViewModelTest {
     }
 
     @Test
+    fun listDayMenuActionsUseTheSelectedListDayNotTheCalendarDay() = runTest(mainDispatcher) {
+        val repository = FakeRepository()
+        val viewModel = viewModel(repository)
+        val effects = mutableListOf<ScheduleEffect>()
+        backgroundScope.launch { viewModel.effects.collect { effects += it } }
+        advanceUntilIdle()
+
+        viewModel.selectCalendarDay("2026-10-05")
+        viewModel.selectDay("2026-09-23")
+        viewModel.openNewClassForSelectedListDay()
+        viewModel.markSelectedListDayFree()
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(
+                ScheduleEffect.OpenNewClassEditor(LocalDate.of(2026, 9, 23)),
+                ScheduleEffect.OpenFreeDayEditor(repository.activeSemesterId, LocalDate.of(2026, 9, 23))
+            ),
+            effects
+        )
+    }
+
+    @Test
     fun weekOverrideSaveRunsOnceWhileTheFirstIsPending() = runTest(mainDispatcher) {
         val repository = FakeRepository().apply { saveGate = CompletableDeferred() }
         val viewModel = viewModel(repository)

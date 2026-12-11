@@ -2,6 +2,12 @@
 
 Najnowsze wpisy są u góry. Czytaj kilka ostatnich przy rozpoczynaniu pracy. Trwałe reguły są w `PRODUCT.md`, `DOMAIN.md`, `FEATURES.md`, `ARCHITECTURE.md` i `STACK.md`. Archiwum jest zapisem historii, nie źródłem bieżącego statusu.
 
+## 2026-12-11: Menu dnia i „Pokaż odwołane” na liście planu (I-118, I-119)
+
+- Decyzja użytkownika: przytrzymanie dnia w pasku tygodnia widoku „Lista” wybiera ten dzień i otwiera menu z jego datą oraz akcjami „Dodaj termin jednorazowy” i „Oznacz jako wolny”. Akcje działają jak przyciski pod nagłówkiem dnia w kalendarzu. W dniu wolnym menu nie ma „Oznacz jako wolny”. Czytnik ekranu dostaje akcję „Opcje dnia”.
+- Decyzja użytkownika: pole „Pokaż odwołane” jest w obu widokach nad nagłówkiem wybranego dnia, na liście pod polem „Kierunek”. Oba widoki używają jednego ustawienia. Odrzucone: jedno pole pod przełącznikiem Lista/Kalendarz, bo w obu widokach odsuwa pierwsze zajęcia niżej.
+- Wygląd według makiety w artefakcie „MAK: menu dnia i odwołane zajęcia”, zaakceptowanej 2026-12-11.
+
 ## 2026-12-11: Kalendarz Google (I-117)
 
 - Decyzja użytkownika: opcjonalna, domyślnie wyłączona funkcja zapisuje zajęcia aktywnego semestru jako wydarzenia w wybranym kalendarzu Google na telefonie przez `CalendarContract`. Android przesyła je na konto Google, więc MAK nie potrzebuje nowego zakresu OAuth ani własnego połączenia z siecią. Odrzucone: plik `.ics`, bo aplikacja Kalendarz Google na Androidzie go nie importuje, oraz Google Calendar API, także z zakresem `calendar.app.created`, bo wymaga sieci, nowego zakresu OAuth i prawdopodobnie weryfikacji przez Google.
@@ -168,12 +174,3 @@ Najnowsze wpisy są u góry. Czytaj kilka ostatnich przy rozpoczynaniu pracy. Tr
   - Wyzwalacze synchronizacji są węższe: próba „po otwarciu aplikacji” startuje z `MainActivity`, a nie przy każdym starcie procesu; po zamknięciu formularza tylko wtedy, gdy poprzednia próba czekała na formularz. Własny zapis pobranego planu rozpoznaje skrót planu zamiast okna 2 sekund (I-88).
   - Poprawki z audytu (I-84 do I-90) są wykonywane na gałęzi I-79 (`task/I-79-hide-study-programs`), a nie na osobnych gałęziach od `main`, bo zmieniają te same pliki co I-79.
   - Pozostałe propozycje audytu są zaakceptowane i rozpisane w I-84, I-88, I-89 i I-90. Zmniejszenie liczby rozmiarów widgetu (G1) wymaga osobnego wariantu, bo progi opisuje `FEATURES.md`.
-
-## 2026-10-09: Wykonanie I-79 (ukrywanie kierunków)
-
-- Decyzja użytkownika: gdy na telefonie są ukryte wszystkie kierunki aktywnego semestru, widget pokazuje datę i tekst „Wszystkie kierunki są ukryte na tym telefonie.”, tak jak „Dzisiaj”. Odrzucone: widget jak w dniu bez zajęć, bo sugerowałby wolny dzień.
-- Wykonanie (agent na zlecenie użytkownika): filtr ukrytych kierunków usuwa tylko ich zajęcia, a przypisania zostawia, aby przy wszystkich ukrytych „Dzisiaj” dalej pokazywało tydzień semestru, jak na makiecie D7. Opcje pola „Kierunek” i legenda kalendarza w „Planie” pomijają ukryte kierunki przez `visibleAssignments`.
-- Decyzja użytkownika po przeglądzie kodu I-79: przefiltrowany plan ma osobny typ `VisiblePlanData`, który tworzy tylko `visibleTo`; `ActivePlanProvider.schedule` i wariant `resolve` dla wielu dni przyjmują ten typ, więc „Plan” i planer powiadomień filtrują raz, a siatka kalendarza nie dostanie ukrytych zajęć przez pomyłkę. Odrzucone: filtrowanie już w `ActivePlanSource`, bo szczegóły terminu i formularz potrzebują pełnych danych. Zapominanie ukrycia kierunków, których już nie ma, robi jeden obserwator listy kierunków (`retainExistingHiddenPrograms` w `MakApplication`) zamiast `StudyProgramsViewModel` i bramki synchronizacji; czyszczenie po pierwszym pobraniu i imporcie zostaje jawne. Przeniesienie `SettingsPreferences` poza pakiet `ui` trafiło do pomysłów w `QUEUE.md`.
-- Naprawa przy odbiorze I-79 (agent na zlecenie użytkownika): widget nie odświeżał się po zmianie danych albo ustawień w ciągu około 45 sekund od poprzedniego odświeżenia, bo aktualizacja działającej sesji Glance tylko przerysowuje treść, a dane były wczytywane raz przed `provideContent`. Widget obserwuje teraz dane w sesji przez `WidgetPlanLoader.states()`.
-
-Limit: 20 wpisów datowanych. Przy dodaniu kolejnego przenieś najstarszy do `log_archive/<rok>.md` w tym samym commicie. Zachowaj treść i kolejność archiwizowanych wpisów.
