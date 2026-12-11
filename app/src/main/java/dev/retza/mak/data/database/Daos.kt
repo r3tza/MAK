@@ -280,6 +280,9 @@ interface OccurrenceNoteDao {
     @Update
     suspend fun update(entity: OccurrenceNoteEntity)
 
+    @Query("UPDATE occurrence_notes SET class_id = :newClassId WHERE class_id = :classId AND occurrence_date >= :fromDate")
+    suspend fun moveFrom(classId: Long, newClassId: Long, fromDate: LocalDate)
+
     @Query("DELETE FROM occurrence_notes WHERE class_id = :classId AND occurrence_date = :date")
     suspend fun deleteForOccurrence(classId: Long, date: LocalDate)
 
@@ -300,6 +303,9 @@ interface OccurrenceChangeDao {
 
     @Update
     suspend fun update(entity: OccurrenceChangeEntity)
+
+    @Query("UPDATE occurrence_changes SET class_id = :newClassId WHERE class_id = :classId AND original_date >= :fromDate")
+    suspend fun moveFrom(classId: Long, newClassId: Long, fromDate: LocalDate)
 
     @Query("DELETE FROM occurrence_changes WHERE class_id = :classId AND original_date = :date")
     suspend fun deleteForOccurrence(classId: Long, date: LocalDate)

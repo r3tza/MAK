@@ -35,7 +35,9 @@ class OccurrenceDetailsScreenTest {
     val composeTestRule = createComposeRule()
 
     @Test
-    fun detailsShowBothNotesAndSingleEditDialogAt320Dp() {
+    fun detailsOfferAllEditScopesAndOpenTheSingleEditDialogAt320Dp() {
+        var showScope by mutableStateOf(false)
+        var chosenScope: String? = null
         var state by mutableStateOf(
             OccurrenceDetailsUiState(
                 subjectName = "Bardzo długa nazwa zajęć do sprawdzenia układu",
@@ -73,7 +75,7 @@ class OccurrenceDetailsScreenTest {
                         state = state,
                         onDeleteBaseClass = {},
                         onDismissDeleteConfirmation = {},
-                        onOpenOccurrenceEdit = { state = state.copy(showEditDialog = true) },
+                        onOpenOccurrenceEdit = { showScope = true },
                         onDismissOccurrenceEdit = { state = state.copy(showEditDialog = false) },
                         onRequestDismissOccurrenceEdit = {}, onConfirmDiscardEdit = {}, onKeepEditing = {},
                         onSaveOccurrenceChange = {},
@@ -86,6 +88,20 @@ class OccurrenceDetailsScreenTest {
                         onRoomDraftChanged = {},
                         onSaveSharedNote = {},
                         onSaveOccurrenceNote = {},
+                        showEditScope = showScope,
+                        onDismissEditScope = { showScope = false },
+                        onEditSingleOccurrence = {
+                            showScope = false
+                            state = state.copy(showEditDialog = true)
+                        },
+                        onEditFromSelectedDate = {
+                            showScope = false
+                            chosenScope = "future"
+                        },
+                        onEditSeries = {
+                            showScope = false
+                            chosenScope = "series"
+                        }
                     )
                 }
             }
@@ -105,6 +121,14 @@ class OccurrenceDetailsScreenTest {
         composeTestRule.onAllNodesWithText("Przenieś termin").assertCountEquals(0)
 
         composeTestRule.onNodeWithText("Zmień termin").performClick()
+        composeTestRule.onNodeWithText("Zakres edycji").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Od wybranej daty").performClick()
+        composeTestRule.runOnIdle { assertEquals("future", chosenScope) }
+        composeTestRule.onNodeWithText("Zmień termin").performClick()
+        composeTestRule.onNodeWithText("Cała seria").performClick()
+        composeTestRule.runOnIdle { assertEquals("series", chosenScope) }
+        composeTestRule.onNodeWithText("Zmień termin").performClick()
+        composeTestRule.onNodeWithText("Tylko ten termin").performClick()
         composeTestRule.onNodeWithText("Edytuj ten termin").assertIsDisplayed()
         composeTestRule
             .onNodeWithText("Zmiany dotyczą tylko tego terminu. Pozostałe wystąpienia zajęć pozostaną bez zmian.")

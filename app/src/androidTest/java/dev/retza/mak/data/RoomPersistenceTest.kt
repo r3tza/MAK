@@ -28,11 +28,13 @@ import dev.retza.mak.data.repository.RoomPlanBackupGateway
 import dev.retza.mak.data.repository.RoomScheduleRepository
 import dev.retza.mak.data.repository.RoomSemesterRepository
 import dev.retza.mak.data.repository.SemesterBackup
+import dev.retza.mak.data.repository.toDomain
 import dev.retza.mak.data.repository.toRecord
 import dev.retza.mak.domain.Holiday
 import dev.retza.mak.domain.OccurrenceChangeKind as ChangeKind
 import dev.retza.mak.domain.WeekOverrideScope as OverrideScope
 import dev.retza.mak.domain.WeekType as DomainWeekType
+import dev.retza.mak.domain.hasBaseOccurrenceOn
 import java.time.Clock
 import java.time.DayOfWeek
 import java.time.Instant
@@ -83,6 +85,78 @@ class RoomPersistenceTest {
         val stored = backup().snapshot()
 
         assertEquals(plan.sortedById(), stored.sortedById())
+    }
+
+    @Test
+    fun splittingSeriesPersistsBothPeriodsAndMovesFutureNotesAndChanges() = runBlocking {
+        val activeId = RoomTestPlan.ACTIVE_SEMESTER
+        val plan = RoomTestPlan.data()
+        val oldClass = plan.semesters.first().classes.first { it.id == RoomTestPlan.WEEKLY_CLASS }
+        val boundary = LocalDate.of(2026, 11, 16)
+        val laterDate = LocalDate.of(2026, 11, 30)
+        database = openFileDatabase()
+        backup().replaceAll(plan)
+        val repository = scheduleRepository()
+        val laterNoteId = repository.saveOccurrenceNote(
+            OccurrenceNoteRecord(semesterId = activeId, classId = oldClass.id, occurrenceDate = laterDate, body = "Później")
+        )
+
+        val futureId = repository.editClassFrom(oldClass.copy(room = "L309"), boundary)
+        database!!.close()
+        database = openFileDatabase()
+        val stored = backup().snapshot().semesters.single { it.semester.id == activeId }
+
+        assertEquals(oldClass.copy(endsBefore = boundary), stored.classes.single { it.id == oldClass.id })
+        assertEquals(oldClass.copy(id = futureId, room = "L309", startsOn = boundary), stored.classes.single { it.id == futureId })
+        assertEquals(oldClass.id, stored.occurrenceNotes.single { it.id == RoomTestPlan.NOTE }.classId)
+        assertEquals(futureId, stored.occurrenceNotes.single { it.id == laterNoteId }.classId)
+        assertEquals(oldClass.id, stored.occurrenceChanges.single { it.id == RoomTestPlan.CANCELLED_CHANGE }.classId)
+        val laterChange = stored.occurrenceChanges.single { it.originalDate == laterDate }
+        assertEquals(futureId, laterChange.classId)
+        assertEquals(LocalDate.of(2026, 12, 2), laterChange.targetDate)
+    }
+
+    @Test
+    fun splittingAgainKeepsTheNextBoundaryAndWholeSeriesEditKeepsThePeriod() = runBlocking {
+        openWithTestPlan()
+        val repository = scheduleRepository()
+        val classId = RoomTestPlan.WEEKLY_CLASS
+        val lastBoundary = LocalDate.of(2026, 11, 30)
+        val earlierBoundary = LocalDate.of(2026, 11, 16)
+        val original = database!!.classDao().findById(classId)!!.toRecord()
+        val laterId = repository.editClassFrom(original.copy(room = "Later"), lastBoundary)
+        val middleId = repository.editClassFrom(original.copy(room = "Middle"), earlierBoundary)
+
+        val middle = database!!.classDao().findById(middleId)!!.toRecord()
+        assertEquals(middleId, repository.editClassFrom(middle.copy(room = "At boundary"), earlierBoundary))
+        repository.saveClass(middle.copy(room = "Whole segment", startsOn = null, endsBefore = null))
+
+        val saved = database!!.classDao().findById(middleId)!!
+        assertEquals(earlierBoundary, saved.startsOn)
+        assertEquals(lastBoundary, saved.endsBefore)
+        assertEquals("Whole segment", saved.room)
+        assertEquals("Later", database!!.classDao().findById(laterId)!!.room)
+    }
+
+    @Test
+    fun editingFromTheFirstTermUpdatesThePartInPlace() = runBlocking {
+        openWithTestPlan()
+        val repository = scheduleRepository()
+        val original = database!!.classDao().findById(RoomTestPlan.WEEKLY_CLASS)!!
+        val calendar = database!!.academicCalendarDao().findById(RoomTestPlan.CALENDAR)!!.toDomain()
+        val overrides = database!!.weekOverrideDao().getForCalendar(RoomTestPlan.CALENDAR).map { it.toDomain() }
+        val firstTerm = generateSequence(calendar.startDate) { it.plusDays(1) }
+            .first { original.toDomain().hasBaseOccurrenceOn(it, calendar, overrides) }
+        assertTrue(firstTerm > calendar.startDate)
+        val classCount = backup().snapshot().semesters.sumOf { it.classes.size }
+
+        val savedId = repository.editClassFrom(original.toRecord().copy(room = "L309"), firstTerm)
+
+        assertEquals(original.id, savedId)
+        assertEquals(classCount, backup().snapshot().semesters.sumOf { it.classes.size })
+        val saved = database!!.classDao().findById(original.id)!!
+        assertEquals("L309", saved.room)
+        assertNull(saved.endsBefore)
     }
 
     @Test

@@ -84,6 +84,38 @@ class ScheduleResolverTest {
     }
 
     @Test
+    fun splitDateEndsTheOldSeriesAndStartsTheNewOneWithoutResettingAbWeeks() {
+        val boundary = LocalDate.of(2026, 1, 12)
+        val past = classItem(room = "Old").copy(endsBefore = boundary)
+        val future = classItem(id = 2, recurrence = Recurrence.A_WEEK, room = "New").copy(startsOn = boundary)
+        val classes = listOf(past, future)
+
+        assertEquals("Old", resolve(boundary.minusWeeks(1), classes).occurrences.single().room)
+        assertEquals("New", resolve(boundary, classes).occurrences.single().room)
+        assertTrue(resolve(boundary.plusWeeks(1), classes).occurrences.isEmpty())
+        assertEquals("New", resolve(boundary.plusWeeks(2), classes).occurrences.single().room)
+    }
+
+    @Test
+    fun movedOccurrenceUsesTheSeriesOfItsOriginalDateAcrossSplitBoundary() {
+        val boundary = LocalDate.of(2026, 1, 12)
+        val past = classItem(room = "Old").copy(endsBefore = boundary)
+        val future = classItem(id = 2, room = "New").copy(startsOn = boundary)
+        val moved = OccurrenceChange(
+            id = 1,
+            classId = past.id,
+            originalDate = boundary.minusWeeks(1),
+            kind = OccurrenceChangeKind.MODIFIED,
+            targetDate = boundary.plusDays(1)
+        )
+
+        val occurrence = resolve(boundary.plusDays(1), listOf(past, future), changes = listOf(moved)).occurrences.single()
+
+        assertEquals(past.id, occurrence.classId)
+        assertEquals("Old", occurrence.room)
+    }
+
+    @Test
     fun oneTimeClassIsResolvedOnlyOnItsDate() {
         val onceDate = LocalDate.of(2026, 1, 7)
         val once = classItem(

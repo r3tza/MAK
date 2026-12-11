@@ -62,6 +62,9 @@ private class RecordingRepository : SemesterRepository, ScheduleRepository {
 
     private var nextId = 1L
 
+    override suspend fun editClassFrom(record: ClassRecord, fromDate: LocalDate): Long =
+        error("Demo data only creates classes")
+
     override fun observeSemesters(): Flow<List<SemesterRecord>> = flowOf(semesters)
 
     override fun observeActiveSemester(): Flow<SemesterRecord?> = flowOf(semesters.firstOrNull { it.isActive })

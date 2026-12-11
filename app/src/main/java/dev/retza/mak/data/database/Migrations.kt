@@ -166,3 +166,10 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_free_days_academic_calendar_id_semester_id` ON `free_days` (`academic_calendar_id`, `semester_id`)")
     }
 }
+
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE classes ADD COLUMN starts_on TEXT")
+        db.execSQL("ALTER TABLE classes ADD COLUMN ends_before TEXT")
+    }
+}

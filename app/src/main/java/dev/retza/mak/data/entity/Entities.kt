@@ -142,7 +142,11 @@ data class ClassEntity(
     val recurrence: Recurrence,
     val date: LocalDate?,
     @ColumnInfo(name = "class_note")
-    val classNote: String?
+    val classNote: String?,
+    @ColumnInfo(name = "starts_on")
+    val startsOn: LocalDate? = null,
+    @ColumnInfo(name = "ends_before")
+    val endsBefore: LocalDate? = null
 )
 
 @Entity(

@@ -151,6 +151,10 @@ Kalendarz pokazuje wynik `ScheduleResolver`, dlatego musi być zgodny z ekranem 
 
 ## Dodawanie i edycja zajęć
 
+W szczegółach terminu zajęć cyklicznych „Zmień termin” otwiera dialog „Zakres edycji”. „Tylko ten termin” otwiera dialog edycji wystąpienia. „Od wybranej daty” otwiera formularz zajęć z podaną datą graniczną i zachowuje wcześniejsze terminy. „Cała seria” otwiera formularz dla całego wybranego wpisu, także gdy jest częścią wcześniejszego podziału. Po zapisaniu edycji od daty aplikacja wraca do listy planu.
+
+Dla zmienionych, przeniesionych i odwołanych terminów dialog zakresu jest dostępny w menu „Edytuj zajęcia”, a akcją główną pozostaje „Przywróć termin”. Gdy termin jest przeniesiony, dialog pokazuje datę z planu jako granicę edycji. Przy odwołanym terminie dostępne są oba zakresy serii. W przypadku zajęć jednorazowych „Edytuj zajęcia” od razu otwiera formularz (I-114).
+
 Tytuł „Dodaj zajęcia” albo „Edytuj zajęcia” jest w górnym pasku; treść zaczyna się krótkim opisem. Formularz kończą akcje „Dodaj do planu” (przy edycji „Zapisz zajęcia”) i „Anuluj”.
 
 Formularz powinien zawierać:
@@ -355,7 +359,7 @@ Po automatycznym sprawdzeniu aplikacja może pokazać powiadomienie „Dostępna
 
 Ekrany podrzędne mają własne trasy w jednym `NavHost`, przewidywalny systemowy powrót i tytuł w topbarze. Stan ekranu głównego po powrocie nie może się resetować ani automatycznie otwierać innej sekcji.
 
-Eksport i import używają lokalnego pliku JSON z polem `schemaVersion`. Eksport zapisuje wersję 4 formatu, z polem `freeDays` w każdym semestrze (I-81). Import przyjmuje wersje 2, 3 i 4 (w plikach 2 i 3 nie ma dni wolnych), a plik z wyższą wersją odrzuca komunikatem „Plik pochodzi z nowszej wersji MAK. Zaktualizuj aplikację.” (I-83); w pliku w wersji 2 notatki do przeniesionych terminów są przepinane na datę oryginalną tą samą regułą co migracja bazy. Zgodność z wersją 1 nie jest wymagana.
+Eksport i import używają lokalnego pliku JSON z polem `schemaVersion`. Plan bez ograniczonych okresów zajęć jest zapisywany w wersji 4, a plan z podzieloną serią w wersji 5 (I-114). Import przyjmuje wersje od 2 do 5. Format od wersji 4 zawiera dni wolne (I-81). W wersji 2 notatki do przeniesionych terminów są przepinane na datę oryginalną zgodnie z regułą migracji bazy. Plik z wyższą wersją wywołuje komunikat „Plik pochodzi z nowszej wersji MAK. Zaktualizuj aplikację.” (I-83).
 
 Użytkownik wybiera plik przez systemowy wybór dokumentu. Format zawiera globalne kierunki, semestry, przypisania, kalendarze akademickie, zajęcia z tekstem prowadzącego, korekty, notatki i zmiany wystąpień, a od I-81 także dni wolne.
 

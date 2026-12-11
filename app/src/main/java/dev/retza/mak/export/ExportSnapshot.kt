@@ -10,10 +10,15 @@ import dev.retza.mak.data.repository.OccurrenceNoteRecord
 import dev.retza.mak.data.repository.SemesterProgramRecord
 import dev.retza.mak.data.repository.StudyProgramRecord
 import dev.retza.mak.data.repository.WeekOverrideRecord
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 
 object ExportSchema {
-    const val VERSION = 4
+    const val VERSION = 5
+
+    /** Keep unbounded plans byte-for-byte compatible with their version 4 export. */
+    const val WITHOUT_CLASS_PERIODS_VERSION = 4
 
     /** Version 3 had no free days. */
     const val WITHOUT_FREE_DAYS_VERSION = 3
@@ -31,6 +36,9 @@ data class ExportSnapshot(
     companion object {
         fun from(data: BackupData): ExportSnapshot =
             ExportSnapshot(
+                schemaVersion = if (data.semesters.any { semester ->
+                    semester.classes.any { it.startsOn != null || it.endsBefore != null }
+                }) ExportSchema.VERSION else ExportSchema.WITHOUT_CLASS_PERIODS_VERSION,
                 studyPrograms = data.studyPrograms
                     .distinctBy { it.id }
                     .sortedBy { it.id }
@@ -124,6 +132,7 @@ data class SemesterProgramSnapshot(
     }
 }
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class ClassSnapshot(
     val id: Long,
@@ -140,7 +149,9 @@ data class ClassSnapshot(
     val group: String?,
     val recurrence: String,
     val date: String?,
-    val classNote: String?
+    val classNote: String?,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val startsOn: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val endsBefore: String? = null
 ) {
     companion object {
         fun from(record: ClassRecord): ClassSnapshot =
@@ -159,7 +170,9 @@ data class ClassSnapshot(
                 group = record.group,
                 recurrence = record.recurrence.name,
                 date = record.date?.toString(),
-                classNote = record.classNote
+                classNote = record.classNote,
+                startsOn = record.startsOn?.toString(),
+                endsBefore = record.endsBefore?.toString()
             )
     }
 }

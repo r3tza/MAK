@@ -1,6 +1,6 @@
 # Plan
 
-Najbliższy zakres obejmuje ponowienie anulowanej instalacji (I-113) i powiadomienie o dostępnej aktualizacji (I-116). Poprzedni zakres I-112 jest wydany w 0.5.0. Otwarte odbiory pozostają w `QUEUE.md`.
+Zakres gałęzi obejmuje I-113, I-116 i I-114. Wszystkie trzy czekają na odbiór. Poprzedni zakres I-112 jest wydany w 0.5.0. Otwarte odbiory pozostają w `QUEUE.md`.
 
 Gałąź `task/I-113-update-install-and-notifications` od `origin/main` z 2026-11-19. Użytkownik 2026-11-22 zaakceptował powiadomienie raz na wersję, otwieranie ekranu „Aktualizacja” po dotknięciu i użycie istniejącego sprawdzania przy uruchomieniu.
 
@@ -83,3 +83,24 @@ Przypadki brzegowe. Domyślnie wyłączona funkcja, przerwa krótsza niż 24 god
 Weryfikacja. Uruchom `gradlew.bat --offline :app:testDebugUnitTest --tests "dev.retza.mak.update.UpdateViewModelTest" --tests "dev.retza.mak.update.UpdatePreferencesTest"`. Na emulatorze uruchom `gradlew.bat --offline connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=dev.retza.mak.ui.UpdateAvailabilityNotifierTest"`. Wykonaj zrzut powiadomienia i sprawdź otwarcie aplikacji po zakończeniu jej procesu. Uruchom `lintDebug` i `py scripts/check_map.py`. Przejrzyj diff.
 
 Kryterium zakończenia. Powiadomienie pojawia się przy istniejącym automatycznym sprawdzeniu, co najwyżej raz na kompatybilną wersję. Następna wersja może mieć własne powiadomienie. Dotknięcie prowadzi na ekran „Aktualizacja” z obu stanów procesu. Android pozwala wyciszyć kanał niezależnie od powiadomień o planie.
+
+## 3. Umożliw edycję zajęć od wybranej daty (I-114)
+
+Kod jest wykonany. Stan odbioru jest w `QUEUE.md`.
+
+Cel. Z poziomu szczegółów terminu pozwól zmienić jedno wystąpienie, serię od oryginalnej daty wybranego terminu albo całą wskazaną serię. Przy podziale zachowaj pola zajęć, notatki i wyjątki sprzed daty granicznej. Użytkownik 2026-11-22 zlecił wykonanie po przedstawieniu wyboru trzech zakresów i wskazał obecną gałąź.
+
+Pliki. `ui/occurrence`, `ui/ClassOccurrenceRoutes.kt`, `ui/MakRoutes.kt`, `ui/edit`, `domain/Models.kt`, `domain/ClassOccurrenceRule.kt`, `data/entity/Entities.kt`, `data/database`, `data/repository/ScheduleRepository.kt`, `ScheduleRecords.kt`, `DomainMappers.kt`, `export`, `sync/PlanDifferences.kt`, `ui/settings/SyncDifferenceLabels.kt` i testy odpowiadające tym ścieżkom.
+
+1. W szczegółach zwykłego terminu otwórz z akcji „Zmień termin” dialog „Zakres edycji”. Użyj `MakDialog` z opcjami „Tylko ten termin”, „Od wybranej daty”, „Cała seria” i „Anuluj”. Przy terminie ze zmianą zachowaj akcję „Przywróć termin”, a dialog zakresu otwieraj z menu. Przy odwołaniu pomiń edycję pojedynczego terminu. Dla zajęć jednorazowych otwieraj formularz z menu bez wyboru zakresu.
+2. Dla „Od wybranej daty” otwórz `ClassEditViewModel` z oryginalną datą terminu w argumencie `fromDate`. W formularzu pokaż datę graniczną i informację o wcześniejszych terminach. „Tylko ten termin” otwiera istniejący dialog, a „Cała seria” istniejący formularz danej serii.
+3. Dodaj do wpisu zajęć opcjonalny początek `startsOn` i koniec wyłączny `endsBefore`, odczytywane przez `hasBaseOccurrenceOn`. Zmigruj tabelę `classes`, zostawiając oba pola puste w danych starszej wersji. `editClassFrom` w jednej transakcji ogranicza dotychczasowy wpis, zapisuje nową część i przenosi notatki oraz zmiany o oryginalnej dacie od granicy. Przy zapisie od początku istniejącej części aktualizuj ją w miejscu. Każda część po podziale ma własny zakres. Po zapisie wróć do listy, z której otwarto szczegóły terminu.
+4. Przestrzegaj granic serii w formularzu i w zapisie. Ostrzeż o późniejszych notatkach i zmianach, które przestaną być widoczne z powodu zmiany rytmu lub dnia. Zachowaj te dane w bazie. Dodaj pola zakresu do formatu JSON w wersji 5. Zachowaj wersję 4 przy eksporcie planu bez zakresów, żeby skrót niezmienionego planu w synchronizacji pozostał ten sam. Przy wyborze różnic synchronizacji pokaż granice jako część terminu.
+
+Testy. Sprawdź zakres w `ScheduleResolverTest`, walidację i zapis w `ClassEditViewModelTest`, przenoszenie notatek i zmian w `RoomPersistenceTest`, migrację w `RoomMigrationTest`, obie wersje eksportu i walidację zakresu w `JsonExportCodecTest` oraz `ExportImporterTest`. W `OccurrenceDetailsScreenTest` sprawdź wybór trzech zakresów przy 320 dp. Sprawdź wizualnie szczegóły przed zmianą, dialog i formularz po zmianie w obu motywach.
+
+Przypadki brzegowe. Granica włącznie, powtórny podział, zajęcia A/B, zmiana dnia, termin odwołany, przeniesiony przez granicę, zmiana przypisania do kalendarza, starszy import i odtworzenie formularza po zakończeniu procesu.
+
+Weryfikacja. Uruchom filtrowane testy JVM wymienione wyżej i testy różnic synchronizacji. Uruchom osobno `RoomMigrationTest`, przypadki podziału z `RoomPersistenceTest` i `OccurrenceDetailsScreenTest` przez `connectedDebugAndroidTest` na jednym AVD z 2048 MiB. Uruchom `lintDebug` oraz `py scripts/check_map.py` i przejrzyj diff.
+
+Kryterium zakończenia. Edycja od daty zmienia plan od granicy i zachowuje plan sprzed niej. Dane pozostają spójne po restarcie, migracji i eksporcie. Edycja jednego terminu i bieżącej całej serii jest dostępna ze szczegółów.

@@ -7,7 +7,11 @@ import dev.retza.mak.data.repository.ClassRecord
 import dev.retza.mak.data.repository.ScheduleRepository
 import dev.retza.mak.data.repository.SemesterRepository
 import dev.retza.mak.domain.ActivePlanData
+import dev.retza.mak.domain.ClassItem
 import dev.retza.mak.domain.ClassEditImpact
+import dev.retza.mak.domain.classPeriodIncludes
+import dev.retza.mak.domain.hasBaseOccurrenceInPeriod
+import dev.retza.mak.domain.hasBaseOccurrenceOn
 import dev.retza.mak.domain.hiddenByClassEdit
 import dev.retza.mak.domain.ClassForm
 import dev.retza.mak.domain.ClassValidationError
@@ -43,6 +47,7 @@ import org.koin.core.annotation.KoinViewModel
 
 sealed interface ClassEditEffect {
     data object CloseEditor : ClassEditEffect
+    data object CloseSplitEditor : ClassEditEffect
 }
 
 enum class ClassEditOpenState { Opening, Open, Missing }
@@ -58,7 +63,11 @@ class ClassEditViewModel(
 ) : ViewModel() {
     // The draft survives process death: Android may stop the app while the user copies
     // the timetable from another app, and returning must not clear the form.
-    private val state = MutableStateFlow(savedState.restoreClassEditDraft() ?: defaultClassEditState())
+    private val fromDateArgument = savedState.get<String>("fromDate")
+    private val fromDate = fromDateArgument?.toLocalDateOrNull()
+    private val state = MutableStateFlow(
+        (savedState.restoreClassEditDraft() ?: defaultClassEditState()).copy(editFromDate = fromDate)
+    )
     val editor: StateFlow<ClassEditUiState> = state.asStateFlow()
 
     private val effectsChannel = Channel<ClassEditEffect>(Channel.BUFFERED)
@@ -125,7 +134,7 @@ class ClassEditViewModel(
         if (openState.value != ClassEditOpenState.Opening) return
         val classId = savedState.get<String>("classId")?.toLongOrNull()
         val date = savedState.get<String>("date")?.toLocalDateOrNull()
-        val result = if (!admitted) {
+        val result = if (!admitted || (fromDateArgument != null && (classId == null || fromDate == null || date != fromDate))) {
             ClassEditOpenState.Missing
         } else if (classId != null && date != null) {
             if (openEditFromFreshPlan(classId)) {
@@ -160,6 +169,12 @@ class ClassEditViewModel(
         state.value = withActiveOptions(defaultClassEditState())
         val data = freshActivePlanData() ?: return false
         val item = data.classes.firstOrNull { it.id == classId } ?: return false
+        if (fromDate != null) {
+            val calendar = data.calendarForAssignment(item.semesterProgramId) ?: return false
+            if (item.recurrence == Recurrence.ONCE || !item.hasBaseOccurrenceOn(fromDate, calendar, data.weekOverrides)) {
+                return false
+            }
+        }
         editPlanData = data
         editingClassId = classId
         state.value = classEditState(item, data)
@@ -192,7 +207,7 @@ class ClassEditViewModel(
         state.update { it.copy(showDiscardConfirmation = false) }
     }
 
-    private fun classEditState(item: dev.retza.mak.domain.ClassItem, data: ActivePlanData): ClassEditUiState {
+    private fun classEditState(item: ClassItem, data: ActivePlanData): ClassEditUiState {
         val program = data.programForAssignment(item.semesterProgramId)
         return withActiveOptions(
             defaultClassEditState().copy(
@@ -205,12 +220,13 @@ class ClassEditViewModel(
                 startTime = item.startTime.toString(),
                 endTime = item.endTime.toString(),
                 recurrence = item.recurrence,
-                occurrenceDate = item.date?.toString().orEmpty(),
+                occurrenceDate = (item.date ?: fromDate)?.toString().orEmpty(),
                 room = item.room.orEmpty(),
                 building = item.building.orEmpty(),
                 group = item.group.orEmpty(),
                 teacher = item.teacherName.orEmpty(),
-                note = item.classNote.orEmpty()
+                note = item.classNote.orEmpty(),
+                editFromDate = fromDate
             ), data
         )
     }
@@ -221,15 +237,12 @@ class ClassEditViewModel(
 
     fun selectCourse(optionId: Long) {
         val data = editPlanData ?: activePlan.value?.data
-        val calendar = data?.calendarForAssignment(optionId)
         update {
-            it.copy(
-                semesterProgramId = optionId,
-                courseName = it.courseOptions.firstOrNull { option -> option.id == optionId }
-                    ?.label
-                    .orEmpty(),
-                semesterStartDate = calendar?.startDate?.toString(),
-                semesterEndDate = calendar?.endDate?.toString()
+            withActiveOptions(
+                it.copy(
+                    semesterProgramId = optionId,
+                    courseName = it.courseOptions.firstOrNull { option -> option.id == optionId }?.label.orEmpty()
+                ), data
             )
         }
     }
@@ -272,7 +285,15 @@ class ClassEditViewModel(
 
     private fun save(confirmedHiddenData: Boolean) {
         if (state.value.isSaving) return
+        if (fromDate != null && !hasUnsavedChanges()) {
+            requestClose()
+            return
+        }
         val data = editPlanData ?: activePlan.value?.data ?: return
+        val classId = editingClassId
+        val before = data.classes.firstOrNull { it.id == classId }
+        val startsOn = fromDate ?: before?.startsOn
+        val endsBefore = before?.endsBefore
         val editor = state.value
         val start = editor.startTime.toLocalTimeOrNull()
         val end = editor.endTime.toLocalTimeOrNull()
@@ -288,6 +309,7 @@ class ClassEditViewModel(
         val assignment = assignmentId?.let { id ->
             data.semesterPrograms.firstOrNull { it.id == id }
         }
+        val calendar = data.calendarForAssignment(assignment?.id)
         val validation = ClassValidator.validate(
             ClassForm(
                 name = editor.name,
@@ -320,9 +342,12 @@ class ClassEditViewModel(
             if (ClassValidationError.DATE_REQUIRED in validation.errors) {
                 put(ClassEditField.Date, FieldErrorUi("Podaj datę zajęć jednorazowych."))
             }
-            val calendar = data.calendarForAssignment(assignment?.id)
-            if (recurrence == Recurrence.ONCE && date != null && !dateInCalendar(date, calendar)) {
-                put(ClassEditField.Date, FieldErrorUi(FormErrorTexts.DateOutsideCalendar))
+            if (recurrence == Recurrence.ONCE && date != null) {
+                if (!dateInCalendar(date, calendar)) {
+                    put(ClassEditField.Date, FieldErrorUi(FormErrorTexts.DateOutsideCalendar))
+                } else if (!classPeriodIncludes(date, startsOn, endsBefore)) {
+                    put(ClassEditField.Date, FieldErrorUi("Data musi należeć do okresu edytowanej serii."))
+                }
             }
             if (recurrence != Recurrence.ONCE && dayOfWeek == null) {
                 put(ClassEditField.Day, FieldErrorUi("Wybierz dzień tygodnia."))
@@ -338,7 +363,6 @@ class ClassEditViewModel(
             return
         }
 
-        val classId = editingClassId
         val record = ClassRecord(
             id = classId ?: 0,
             semesterId = data.semester.id,
@@ -354,10 +378,24 @@ class ClassEditViewModel(
             group = editor.group.trim().ifEmpty { null },
             recurrence = recurrence,
             date = if (recurrence == Recurrence.ONCE) date else null,
-            classNote = editor.note.trim().ifEmpty { null }
+            classNote = editor.note.trim().ifEmpty { null },
+            startsOn = startsOn,
+            endsBefore = endsBefore
         )
-        if (classId != null && !confirmedHiddenData) {
-            val impact = data.classEditImpact(classId, record)
+        if (before != null) {
+            val after = before.withSchedule(record)
+            if ((startsOn != null || endsBefore != null) && calendar != null &&
+                !after.hasBaseOccurrenceInPeriod(calendar, data.weekOverrides)
+            ) {
+                val field = if (calendar.startDate >= (endsBefore ?: LocalDate.MAX) ||
+                    calendar.endDate < (startsOn ?: LocalDate.MIN)
+                ) ClassEditField.Course else ClassEditField.Day
+                state.update {
+                    it.copy(errors = mapOf(field to FieldErrorUi("W okresie edycji nie ma terminu dla tych ustawień.")))
+                }
+                return
+            }
+            val impact = if (confirmedHiddenData) null else data.classEditImpact(before, after, fromDate)
             if (impact != null && !impact.isEmpty) {
                 state.update {
                     it.copy(pendingHiddenData = HiddenDataWarningUi(impact.changeCount, impact.noteCount))
@@ -372,11 +410,11 @@ class ClassEditViewModel(
             errorMessage = "Nie udało się zapisać zajęć.",
             onFinish = { state.update { it.copy(isSaving = false) } }
         ) {
-            scheduleRepository.saveClass(record)
+            if (fromDate == null) scheduleRepository.saveClass(record) else scheduleRepository.editClassFrom(record, fromDate)
             editingClassId = null
             state.value = withActiveOptions(defaultClassEditState())
             feedbackSink.publish(UiFeedback(successMessage, UiFeedbackKind.Success))
-            effectsChannel.trySend(ClassEditEffect.CloseEditor)
+            effectsChannel.trySend(if (fromDate == null) ClassEditEffect.CloseEditor else ClassEditEffect.CloseSplitEditor)
         }
     }
 
@@ -390,34 +428,39 @@ class ClassEditViewModel(
         data: ActivePlanData? = activePlan.value?.data
     ): ClassEditUiState {
         val calendar = data?.calendarForAssignment(value.semesterProgramId)
+        val existing = data?.classes?.firstOrNull { it.id == editingClassId }
+        val startsOn = fromDate ?: existing?.startsOn
+        val endsOn = existing?.endsBefore?.minusDays(1)
         return value.copy(
             courseOptions = data?.courseOptions(activePlan.value?.display?.hiddenProgramIds.orEmpty()).orEmpty(),
-            semesterStartDate = calendar?.startDate?.toString(),
-            semesterEndDate = calendar?.endDate?.toString()
+            semesterStartDate = calendar?.startDate?.let { maxOf(it, startsOn ?: it).toString() },
+            semesterEndDate = calendar?.endDate?.let { minOf(it, endsOn ?: it).toString() }
         )
     }
 }
 
-private fun ActivePlanData.classEditImpact(classId: Long, record: ClassRecord): ClassEditImpact? {
-    val before = classes.firstOrNull { it.id == classId } ?: return null
-    val after = before.copy(
-        semesterProgramId = record.semesterProgramId,
-        dayOfWeek = record.dayOfWeek,
-        startTime = record.startTime,
-        endTime = record.endTime,
-        recurrence = record.recurrence,
-        date = record.date
-    )
-    return hiddenByClassEdit(
+private fun ClassItem.withSchedule(record: ClassRecord): ClassItem = copy(
+    semesterProgramId = record.semesterProgramId,
+    dayOfWeek = record.dayOfWeek,
+    startTime = record.startTime,
+    endTime = record.endTime,
+    recurrence = record.recurrence,
+    date = record.date,
+    startsOn = record.startsOn,
+    endsBefore = record.endsBefore
+)
+
+private fun ActivePlanData.classEditImpact(before: ClassItem, after: ClassItem, fromDate: LocalDate?): ClassEditImpact =
+    hiddenByClassEdit(
         before = before,
         after = after,
         beforeCalendar = calendarForAssignment(before.semesterProgramId),
         afterCalendar = calendarForAssignment(after.semesterProgramId),
         overrides = weekOverrides,
         changes = occurrenceChanges,
-        notes = occurrenceNotes
+        notes = occurrenceNotes,
+        fromDate = fromDate
     )
-}
 
 private fun ActivePlanData.courseOptions(hiddenProgramIds: Set<Long>): List<ClassCourseOptionUi> =
     semesterPrograms.mapNotNull { assignment ->

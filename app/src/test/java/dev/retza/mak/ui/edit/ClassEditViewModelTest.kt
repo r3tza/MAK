@@ -207,6 +207,54 @@ class ClassEditViewModelTest {
     }
 
     @Test
+    fun editFromSelectedDateWarnsOnlyAboutLaterNotesAndSavesWithBoundary() = runTest(mainDispatcher) {
+        val boundary = LocalDate.of(2026, 9, 28)
+        val repository = repositoryWithNoteOnMonday().apply {
+            occurrenceNotes += occurrenceNotes.single().copy(id = 2, occurrenceDate = boundary)
+        }
+        val savedState = SavedStateHandle(mapOf("classId" to "1", "date" to "$boundary", "fromDate" to "$boundary"))
+        val first = viewModel(repository, savedState)
+        first.openOnce()
+        first.update { it.copy(dayLabel = "Wtorek") }
+        advanceUntilIdle()
+
+        val restored = viewModel(repository, savedState)
+        restored.openOnce()
+        assertEquals(boundary, restored.editor.value.editFromDate)
+        restored.save()
+        advanceUntilIdle()
+        assertEquals(HiddenDataWarningUi(changeCount = 0, noteCount = 1), restored.editor.value.pendingHiddenData)
+        assertFalse("editClassFrom" in repository.events)
+
+        restored.confirmSaveWithHiddenData()
+        advanceUntilIdle()
+
+        val (edited, from) = checkNotNull(repository.classEditFrom)
+        assertEquals(boundary, from)
+        assertEquals(java.time.DayOfWeek.TUESDAY, edited.dayOfWeek)
+        assertEquals(1, repository.events.count { it == "editClassFrom" })
+        assertFalse("saveClass" in repository.events)
+    }
+
+    @Test
+    fun editFromSelectedDateRejectsOneOffDateBeforeBoundary() = runTest(mainDispatcher) {
+        val repository = FakeRepository()
+        val editor = viewModel(
+            repository,
+            SavedStateHandle(mapOf("classId" to "1", "date" to "2026-09-28", "fromDate" to "2026-09-28"))
+        )
+        editor.openOnce()
+        editor.selectRecurrence(Recurrence.ONCE)
+        editor.update { it.copy(occurrenceDate = "2026-09-27") }
+
+        editor.save()
+        advanceUntilIdle()
+
+        assertNotNull(editor.editor.value.errors[ClassEditField.Date])
+        assertFalse("editClassFrom" in repository.events)
+    }
+
+    @Test
     fun editHidingNoteAsksForConfirmationBeforeSaving() = runTest(mainDispatcher) {
         val repository = repositoryWithNoteOnMonday()
         val viewModel = viewModel(repository)

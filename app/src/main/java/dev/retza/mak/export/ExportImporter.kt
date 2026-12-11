@@ -16,6 +16,7 @@ import dev.retza.mak.domain.WeekType
 import dev.retza.mak.data.repository.BackupData
 import dev.retza.mak.data.repository.SemesterBackup
 import dev.retza.mak.data.repository.withOccurrenceNotesOnOriginalDates
+import dev.retza.mak.domain.classPeriodIncludes
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
@@ -28,20 +29,21 @@ sealed interface ImportSnapshotResult {
 
 object ExportImporter {
     fun prepare(snapshot: ExportSnapshot): ImportSnapshotResult {
-        if (snapshot.schemaVersion != ExportSchema.VERSION &&
-            snapshot.schemaVersion != ExportSchema.WITHOUT_FREE_DAYS_VERSION &&
-            snapshot.schemaVersion != ExportSchema.NOTES_ON_ACTUAL_DATE_VERSION
-        ) {
+        if (snapshot.schemaVersion !in ExportSchema.NOTES_ON_ACTUAL_DATE_VERSION..ExportSchema.VERSION) {
             return ImportSnapshotResult.Invalid(
                 listOf(
                     "Nieobsługiwana wersja pliku: ${snapshot.schemaVersion}. " +
-                        "Obsługiwane wersje to ${ExportSchema.NOTES_ON_ACTUAL_DATE_VERSION}, " +
-                        "${ExportSchema.WITHOUT_FREE_DAYS_VERSION} i ${ExportSchema.VERSION}."
+                        "Obsługiwane wersje: od ${ExportSchema.NOTES_ON_ACTUAL_DATE_VERSION} do ${ExportSchema.VERSION}."
                 )
             )
         }
 
         val errors = mutableListOf<String>()
+        if (snapshot.schemaVersion < ExportSchema.VERSION && snapshot.semesters.any { semester ->
+            semester.classes.any { it.startsOn != null || it.endsBefore != null }
+        }) {
+            errors += "Okresy zajęć wymagają formatu w wersji ${ExportSchema.VERSION}."
+        }
         val programIds = snapshot.studyPrograms.map { it.id }
         if (programIds.size != programIds.toSet().size) {
             errors += "Plik zawiera kierunki o powtórzonym identyfikatorze."
@@ -217,6 +219,8 @@ object ExportImporter {
             val end = item.endTime.toLocalTimeOrNull()
             val recurrence = item.recurrence.toEnumOrNull<Recurrence>()
             val date = item.date?.toLocalDateOrNull()
+            val startsOn = item.startsOn?.toLocalDateOrNull()
+            val endsBefore = item.endsBefore?.toLocalDateOrNull()
             if (item.name.isBlank()) errors += "Zajęcia ${item.id} nie mają nazwy."
             if (day == null) errors += "Zajęcia ${item.id} mają niepoprawny dzień tygodnia."
             if (start == null || end == null) errors += "Zajęcia ${item.id} mają niepoprawną godzinę."
@@ -226,6 +230,13 @@ object ExportImporter {
             if (recurrence == null) errors += "Zajęcia ${item.id} mają niepoprawny cykl."
             if (recurrence == Recurrence.ONCE && date == null) {
                 errors += "Zajęcia jednorazowe ${item.id} nie mają daty."
+            }
+            if ((item.startsOn != null && startsOn == null) || (item.endsBefore != null && endsBefore == null) ||
+                endsBefore == LocalDate.MIN || (startsOn != null && endsBefore != null && startsOn >= endsBefore)
+            ) {
+                errors += "Zajęcia ${item.id} mają niepoprawny okres."
+            } else if (recurrence == Recurrence.ONCE && date != null && !classPeriodIncludes(date, startsOn, endsBefore)) {
+                errors += "Termin zajęć ${item.id} jest poza ich okresem."
             }
             if (day == null || start == null || end == null || recurrence == null ||
                 !end.isAfter(start) ||
@@ -248,7 +259,9 @@ object ExportImporter {
                 group = item.group,
                 recurrence = recurrence,
                 date = if (recurrence == Recurrence.ONCE) date else null,
-                classNote = item.classNote
+                classNote = item.classNote,
+                startsOn = startsOn,
+                endsBefore = endsBefore
             )
         }
 
