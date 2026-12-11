@@ -4,7 +4,11 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -18,6 +22,7 @@ import dev.retza.mak.ui.edit.ClassEditEffect
 import dev.retza.mak.ui.edit.ClassEditOpenState
 import dev.retza.mak.ui.edit.ClassEditScreen
 import dev.retza.mak.ui.edit.ClassEditViewModel
+import dev.retza.mak.ui.components.OccurrenceStatusUi
 import dev.retza.mak.ui.occurrence.OccurrenceDetailsScreen
 import dev.retza.mak.ui.occurrence.OccurrenceEffect
 import dev.retza.mak.ui.occurrence.OccurrenceViewModel
@@ -48,6 +53,11 @@ internal fun NavGraphBuilder.classEditRoute(
             navArgument("date") {
                 type = NavType.StringType
                 nullable = true
+            },
+            navArgument("fromDate") {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
             }
         )
     ) { _ ->
@@ -106,25 +116,27 @@ internal fun NavGraphBuilder.occurrenceDetailsRoute(
         val occurrenceViewModel: OccurrenceViewModel = koinViewModel()
         OccurrenceEffects(occurrenceViewModel, navController)
         val details = occurrenceViewModel.details.collectAsStateWithLifecycle().value
-        val actions: List<Pair<String, () -> Unit>> = remember(details.canCancelOccurrence, details.canEditBaseClass, details.canDeleteBaseClass) {
-            listOfNotNull(
-                if (details.canCancelOccurrence) "Odwołaj termin" to { occurrenceViewModel.requestCancelOccurrence() } else null,
-                if (details.canEditBaseClass) {
-                    "Edytuj wszystkie terminy" to {
-                        occurrenceViewModel.selectedClassId.value?.let { id ->
-                            navController.navigate(editRoute(id, occurrenceViewModel.details.value.targetDateDraft))
-                        }
-                    }
-                } else null,
-                if (details.canDeleteBaseClass) "Usuń zajęcia" to { occurrenceViewModel.requestClassDeletion() } else null
-            )
+        var showEditScope by rememberSaveable { mutableStateOf(false) }
+        fun openSeriesEditor(fromSelectedDate: Boolean) {
+            val classId = occurrenceViewModel.selectedClassId.value ?: return
+            val baseDate = occurrenceViewModel.details.value.baseDate
+            showEditScope = false
+            navController.navigate(editRoute(classId, baseDate, baseDate.takeIf { fromSelectedDate }))
+        }
+        val oneOff = details.status == OccurrenceStatusUi.OneOff
+        val actions: List<Pair<String, () -> Unit>> = buildList {
+            if (details.canCancelOccurrence) add("Odwołaj termin" to occurrenceViewModel::requestCancelOccurrence)
+            if (details.canEditBaseClass && (oneOff || details.canRestoreOccurrence)) {
+                add("Edytuj zajęcia" to { if (oneOff) openSeriesEditor(false) else showEditScope = true })
+            }
+            if (details.canDeleteBaseClass) add("Usuń zajęcia" to occurrenceViewModel::requestClassDeletion)
         }
         DeclareTopBar(topBar, TopBarSpec(MakRoutes.Occurrence, actions = actions))
         OccurrenceDetailsScreen(
             state = details,
             onDeleteBaseClass = occurrenceViewModel::deleteSelectedClass,
             onDismissDeleteConfirmation = occurrenceViewModel::cancelClassDeletion,
-            onOpenOccurrenceEdit = occurrenceViewModel::openEditDialog,
+            onOpenOccurrenceEdit = { showEditScope = true },
             onDismissOccurrenceEdit = occurrenceViewModel::dismissEditDialog,
             onRequestDismissOccurrenceEdit = occurrenceViewModel::requestDismissEditDialog,
             onConfirmDiscardEdit = occurrenceViewModel::confirmDiscardEdit,
@@ -143,7 +155,15 @@ internal fun NavGraphBuilder.occurrenceDetailsRoute(
             onRoomDraftChanged = occurrenceViewModel::updateRoomDraft,
             onSaveSharedNote = occurrenceViewModel::saveSharedNote,
             onSaveOccurrenceNote = occurrenceViewModel::saveOccurrenceNote,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize(),
+            showEditScope = showEditScope,
+            onDismissEditScope = { showEditScope = false },
+            onEditSingleOccurrence = {
+                showEditScope = false
+                occurrenceViewModel.openEditDialog()
+            },
+            onEditFromSelectedDate = { openSeriesEditor(true) },
+            onEditSeries = { openSeriesEditor(false) }
         )
     }
 }
@@ -174,9 +194,14 @@ internal fun ClassEditEffects(
     LaunchedEffect(classEditViewModel, navController) {
         classEditViewModel.effects.collect { effect ->
             when (effect) {
-                ClassEditEffect.CloseEditor -> {
+                ClassEditEffect.CloseEditor, ClassEditEffect.CloseSplitEditor -> {
                     if (shouldCloseClassEditor(navController.currentBackStackEntry?.destination?.route)) {
                         navController.popBackStack()
+                        if (effect == ClassEditEffect.CloseSplitEditor &&
+                            shouldCloseOccurrenceDetails(navController.currentBackStackEntry?.destination?.route)
+                        ) {
+                            navController.popBackStack()
+                        }
                     }
                 }
             }

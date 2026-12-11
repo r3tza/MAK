@@ -48,7 +48,7 @@ private fun StudyProgramEntity.toDomain() = StudyProgram(
     color = color
 )
 
-private fun AcademicCalendarEntity.toDomain() = AcademicCalendar(
+internal fun AcademicCalendarEntity.toDomain() = AcademicCalendar(
     id = id,
     startDate = startDate,
     endDate = endDate,
@@ -62,7 +62,7 @@ private fun SemesterProgramEntity.toDomain() = SemesterProgram(
     academicCalendarId = academicCalendarId
 )
 
-private fun ClassEntity.toDomain() = ClassItem(
+internal fun ClassEntity.toDomain() = ClassItem(
     id = id,
     semesterId = semesterId,
     semesterProgramId = semesterProgramId,
@@ -77,10 +77,12 @@ private fun ClassEntity.toDomain() = ClassItem(
     group = group,
     recurrence = Recurrence.valueOf(recurrence.name),
     date = date,
-    classNote = classNote
+    classNote = classNote,
+    startsOn = startsOn,
+    endsBefore = endsBefore
 )
 
-private fun WeekOverrideEntity.toDomain() = WeekOverride(
+internal fun WeekOverrideEntity.toDomain() = WeekOverride(
     id = id,
     academicCalendarId = academicCalendarId,
     weekStartDate = weekStartDate,
@@ -222,7 +224,9 @@ internal fun ClassItem.toRecord() = ClassRecord(
     group = group,
     recurrence = Recurrence.valueOf(recurrence.name),
     date = date,
-    classNote = classNote
+    classNote = classNote,
+    startsOn = startsOn,
+    endsBefore = endsBefore
 )
 
 internal fun ClassEntity.toRecord() = ClassRecord(
@@ -240,7 +244,9 @@ internal fun ClassEntity.toRecord() = ClassRecord(
     group = group,
     recurrence = Recurrence.valueOf(recurrence.name),
     date = date,
-    classNote = classNote
+    classNote = classNote,
+    startsOn = startsOn,
+    endsBefore = endsBefore
 )
 
 internal fun ClassRecord.toEntity() = ClassEntity(
@@ -258,7 +264,9 @@ internal fun ClassRecord.toEntity() = ClassEntity(
     group = group,
     recurrence = dev.retza.mak.data.entity.Recurrence.valueOf(recurrence.name),
     date = date,
-    classNote = classNote
+    classNote = classNote,
+    startsOn = startsOn,
+    endsBefore = endsBefore
 )
 
 internal fun OccurrenceNoteEntity.toRecord() = OccurrenceNoteRecord(

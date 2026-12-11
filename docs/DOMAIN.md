@@ -74,6 +74,7 @@ Model aplikacyjny `ClassItem` oraz odpowiadający mu `ClassEntity` powinien zawi
 - `recurrence`;
 - `date` - używane dla zajęć jednorazowych;
 - `classNote` - opcjonalna notatka wspólna dla wszystkich wystąpień;
+- `startsOn` i `endsBefore` - opcjonalne daty początku włącznie i końca wyłącznie. Działają wewnątrz kalendarza kierunku, z jego rytmem A/B.
 
 `recurrence` przyjmuje wartości:
 
@@ -124,6 +125,12 @@ Zmiany wystąpień są stosowane po rozwinięciu planu cyklicznego i przed wykry
 Edycja bazowego wpisu zajęć nie usuwa ani nie przenosi jego zmian wystąpień i notatek do wystąpień. Jeśli nowy dzień tygodnia, cykl, data zajęć jednorazowych albo kalendarz kierunku sprawia, że część tych danych dotyczy dat, w których zajęcia już się nie odbywają, formularz przed zapisem informuje, ile zmian i notatek przestanie być widocznych. Dane zostają zachowane, są obejmowane eksportem i wracają, gdy poprzedni termin zostanie przywrócony.
 
 Wystąpienie identyfikują zajęcia i data oryginalna terminu, a nie data, w której termin faktycznie się odbywa. Para jest unikalna, bo zajęcia mają najwyżej jeden termin z danej daty planu. Dzięki temu termin przeniesiony na dzień, w którym te same zajęcia mają zwykły termin, pozostaje osobnym wystąpieniem z własną kolizją, zmianą i notatką.
+
+### Edycja serii od daty
+
+Gdy użytkownik wybiera „Od wybranej daty”, dotychczasowa seria kończy się przed oryginalną datą terminu. Zmieniona część zaczyna się w tej dacie i dziedziczy dotychczasową datę końca, jeśli istnieje. Przy edycji od początku wydzielonej części wystarczy zaktualizować jej wpis. „Cała seria” edytuje wybrany wpis i zachowuje jego daty graniczne (I-114).
+
+Zmianę wpisów i przypisań zapisujemy atomowo. Notatki do wystąpień oraz zmiany odwołania, godzin, sali i przeniesienia od granicy przechodzą z dotychczasowego wpisu na nowy według oryginalnej daty terminu. Dotyczy to także terminu przeniesionego na dzień po drugiej stronie granicy. Jeżeli nowy dzień lub cykl ukryje którąś z tych informacji, zapis zachowuje ją i ostrzega przed zastosowaniem zmiany. Wcześniejsze pola zajęć, notatki i wyjątki pozostają przy dotychczasowym wpisie.
 
 ## Okienka
 

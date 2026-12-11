@@ -33,7 +33,8 @@ class HttpApkDownloader(
         onProgress: (Long, Long?) -> Unit
     ): ApkDownloadResult = withContext(dispatcher) {
         val directory = File(context.cacheDir, "updates").apply { mkdirs() }
-        directory.listFiles()?.filter { it.extension == "part" }?.forEach(File::delete)
+        directory.listFiles()?.filter { it.isFile && (it.extension == "apk" || it.extension == "part") }
+            ?.forEach(File::delete)
         val partial = File(directory, "update-${info.versionCode}.apk.part")
         val ready = File(directory, "update-${info.versionCode}.apk")
         partial.delete()

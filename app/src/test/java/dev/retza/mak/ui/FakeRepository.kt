@@ -499,6 +499,16 @@ internal class FakeRepository : ScheduleRepository, PlanBackupGateway {
 
     override suspend fun saveClass(record: ClassRecord): Long = saveClass(record.toEntity())
 
+    var classEditFrom: Pair<ClassRecord, LocalDate>? = null
+        private set
+
+    override suspend fun editClassFrom(record: ClassRecord, fromDate: LocalDate): Long {
+        awaitSave()
+        events += "editClassFrom"
+        classEditFrom = record to fromDate
+        return record.id
+    }
+
     suspend fun saveClass(entity: ClassEntity): Long {
         awaitSave()
         events += "saveClass"

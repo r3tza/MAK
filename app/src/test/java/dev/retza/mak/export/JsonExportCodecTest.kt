@@ -19,6 +19,7 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.fail
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -214,6 +215,10 @@ class JsonExportCodecTest {
 
         val restored = JsonExportCodec.decode(JsonExportCodec.encode(source))
 
+        assertEquals(ExportSchema.WITHOUT_CLASS_PERIODS_VERSION, source.schemaVersion)
+        val versionFourText = JsonExportCodec.encode(source).toString(StandardCharsets.UTF_8)
+        assertFalse(versionFourText.contains("\"startsOn\""))
+        assertFalse(versionFourText.contains("\"endsBefore\""))
         assertEquals(source, restored)
     }
 }

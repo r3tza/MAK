@@ -55,6 +55,7 @@ fun MakApp(
     feedback: Flow<UiFeedback>,
     openTodayRequests: Flow<Unit>,
     openPlanRequests: Flow<String>,
+    openUpdateRequests: Flow<Unit>,
     onCreateExportDocument: () -> Unit,
     onImportPlan: () -> Unit,
     notificationsBlocked: Boolean,
@@ -113,6 +114,12 @@ fun MakApp(
         openPlanRequests.collect { date ->
             pendingPlanDate = date
             openRoot(MakRoutes.Schedule)
+        }
+    }
+
+    LaunchedEffect(openUpdateRequests, navController) {
+        openUpdateRequests.collect {
+            navController.navigate(MakRoutes.SettingsUpdate) { launchSingleTop = true }
         }
     }
 

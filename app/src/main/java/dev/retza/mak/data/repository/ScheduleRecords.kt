@@ -21,7 +21,9 @@ data class ClassRecord(
     val group: String?,
     val recurrence: Recurrence,
     val date: LocalDate?,
-    val classNote: String?
+    val classNote: String?,
+    val startsOn: LocalDate? = null,
+    val endsBefore: LocalDate? = null
 )
 
 data class OccurrenceNoteRecord(

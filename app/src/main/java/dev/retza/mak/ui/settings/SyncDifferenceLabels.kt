@@ -174,7 +174,7 @@ internal class SyncDifferenceLabels(phone: BackupData, drive: BackupData) {
         ClassField.NAME -> row.name
         ClassField.PROGRAM -> assignmentProgramName(row.semesterProgramId, side)
         ClassField.TYPE -> row.type
-        ClassField.SLOT -> "${slot(row)}, ${recurrence(row)}"
+        ClassField.SLOT -> listOfNotNull(slot(row), recurrence(row), period(row)).joinToString(", ")
         ClassField.TEACHER -> row.teacherName
         ClassField.ROOM -> row.room
         ClassField.BUILDING -> row.building
@@ -183,7 +183,12 @@ internal class SyncDifferenceLabels(phone: BackupData, drive: BackupData) {
     }?.takeIf { it.isNotBlank() } ?: EMPTY_FIELD
 
     private fun classSummary(row: ClassRecord) =
-        listOfNotNull(slot(row), recurrence(row), row.room?.let { "sala $it" }).joinToString(", ")
+        listOfNotNull(slot(row), recurrence(row), period(row), row.room?.let { "sala $it" }).joinToString(", ")
+
+    private fun period(row: ClassRecord): String? = listOfNotNull(
+        row.startsOn?.let { "od ${date(it)}" },
+        row.endsBefore?.let { "do ${date(it.minusDays(1))}" }
+    ).joinToString(" ").ifEmpty { null }
 
     private fun slot(row: ClassRecord) = (row.date?.let(::date) ?: dayNames.getValue(row.dayOfWeek)) +
         ", ${time(row.startTime)}-${time(row.endTime)}"

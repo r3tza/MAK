@@ -57,7 +57,7 @@ enum class ClassField {
         NAME -> row.name
         PROGRAM -> row.semesterProgramId
         TYPE -> row.type
-        SLOT -> listOf(row.dayOfWeek, row.startTime, row.endTime, row.date, row.recurrence)
+        SLOT -> listOf(row.dayOfWeek, row.startTime, row.endTime, row.date, row.recurrence, row.startsOn, row.endsBefore)
         TEACHER -> row.teacherName
         ROOM -> row.room
         BUILDING -> row.building
@@ -75,7 +75,9 @@ enum class ClassField {
             startTime = from.startTime,
             endTime = from.endTime,
             date = from.date,
-            recurrence = from.recurrence
+            recurrence = from.recurrence,
+            startsOn = from.startsOn,
+            endsBefore = from.endsBefore
         )
         TEACHER -> into.copy(teacherName = from.teacherName)
         ROOM -> into.copy(room = from.room)

@@ -12,6 +12,7 @@ Zacznij od pytania, które rozwiązuje zadanie. Otwórz wskazany dokument i potr
 | Jak przygotować OAuth Google i co sprawdzić na prawdziwym koncie? | [STACK.md](STACK.md): „Konfiguracja synchronizacji Google”; odbiór I-69 w [archiwum kolejki](queue_archive/2026.md) |
 | Jak działa opcjonalna synchronizacja Google? | [SYNC.md](SYNC.md): jeden plik planu, tabela przypadków, wybór wersji, archiwum, konto, praca w tle i testy. Odbiór rzeczywistego konta to I-69 |
 | Co wykonać teraz? | [PLAN.md](PLAN.md): najwyżej pięć najbliższych kroków z kryteriami zakończenia. [QUEUE.md](QUEUE.md) zawiera otwarte zadania, zależności i statusy; zakończone są w [archiwum](queue_archive/2026.md) |
+| Gdzie zapisać pomysł na przyszłą funkcję MAK? | [IDEAS.md](../IDEAS.md) |
 | Co jest gotowe w kodzie, ale czeka na urządzenie? | [QUEUE.md](QUEUE.md): osobne pozycje odbioru; szczegółowe scenariusze w [FEATURES.md](FEATURES.md) |
 | Jak rozpocząć, sprawdzić i zakończyć zadanie? | [WORKFLOW.md](WORKFLOW.md): kolejność pracy, szablon kroku planu i znaczenie statusów |
 | Jak prowadzić gałąź i pull request? | [WORKFLOW.md](WORKFLOW.md): sekcja „Gałąź i pull request”; zasady ogólne w [AGENTS.md](../AGENTS.md), sekcja „Git” |

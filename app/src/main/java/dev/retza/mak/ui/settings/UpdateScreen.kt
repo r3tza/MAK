@@ -1,5 +1,6 @@
 package dev.retza.mak.ui.settings
 
+import android.text.format.Formatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -11,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.retza.mak.update.UpdateCheckStatus
@@ -98,14 +100,10 @@ private fun AvailableUpdate(
     when (state.downloadStatus) {
         UpdateDownloadStatus.Idle -> MakPrimaryAction("Pobierz aktualizację", onDownload)
         UpdateDownloadStatus.Downloading -> {
-            val total = state.downloadTotalBytes
-            Text(
-                if (total == null) {
-                    "Pobrano ${state.downloadedBytes / 1024} KB"
-                } else {
-                    "Pobrano ${state.downloadedBytes / 1024} z ${total / 1024} KB"
-                }
-            )
+            val context = LocalContext.current
+            val downloaded = Formatter.formatShortFileSize(context, state.downloadedBytes)
+            val total = state.downloadTotalBytes?.let { Formatter.formatShortFileSize(context, it) }
+            Text(if (total == null) "Pobrano $downloaded" else "Pobrano $downloaded z $total")
             MakSecondaryAction("Anuluj", onCancel)
         }
         UpdateDownloadStatus.Ready -> MakPrimaryAction("Zainstaluj", onInstall)
@@ -124,16 +122,24 @@ private fun AvailableUpdate(
         UpdateDownloadStatus.WrongPackage -> DownloadError("Plik zawiera inną aplikację.", null)
         UpdateDownloadStatus.NotNewer -> DownloadError("Pobrana wersja nie jest nowsza.", null)
         UpdateDownloadStatus.WrongSignature -> DownloadError("Podpis aktualizacji jest inny.", null)
-        UpdateDownloadStatus.InstallCancelled -> DownloadError("Instalacja została anulowana.", onDownload)
+        UpdateDownloadStatus.InstallCancelled -> DownloadError(
+            "Instalacja została anulowana.",
+            if (state.canRetryInstallation) onInstall else onDownload,
+            if (state.canRetryInstallation) "Ponów instalację" else "Pobierz ponownie"
+        )
         UpdateDownloadStatus.InstallFailed -> DownloadError("Nie udało się zainstalować aktualizacji.", onDownload)
     }
 }
 
 // Temporary failures can be retried; a file from another package, older version or signing key cannot.
 @Composable
-private fun DownloadError(message: String, onRetry: (() -> Unit)?) {
+private fun DownloadError(
+    message: String,
+    onRetry: (() -> Unit)?,
+    retryLabel: String = "Pobierz ponownie"
+) {
     MakNoteBanner(title = null, subtitle = message, role = MakNoteRole.Error)
-    onRetry?.let { MakSecondaryAction("Pobierz ponownie", it) }
+    onRetry?.let { MakSecondaryAction(retryLabel, it) }
 }
 
 /** `update.json` notes hold one change per line; older releases may have none. */

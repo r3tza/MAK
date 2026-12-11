@@ -11,6 +11,7 @@ import dev.retza.mak.data.repository.semesterCovering
 import dev.retza.mak.data.repository.withActiveSemester
 import dev.retza.mak.data.repository.toEntity
 import dev.retza.mak.data.repository.toRecord
+import dev.retza.mak.export.ExportSchema
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -319,7 +320,7 @@ class SyncCoordinatorTest {
     @Test
     fun driveFileFromANewerVersionLeavesBothSidesUnchangedUntilItCanBeRead() = runTest {
         phone.data = plan("Telefon")
-        val newer = """{"schemaVersion": 5, "studyPrograms": [], "semesters": [], "daysOff": []}""".toByteArray()
+        val newer = """{"schemaVersion": ${ExportSchema.VERSION + 1}, "studyPrograms": [], "semesters": [], "daysOff": []}""".toByteArray()
         drive.putRaw(newer)
 
         assertEquals(SyncOutcome.NeedsAttention, coordinator.synchronize())

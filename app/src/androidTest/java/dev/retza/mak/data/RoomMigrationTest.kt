@@ -7,6 +7,7 @@ import dev.retza.mak.data.database.AppDatabase
 import dev.retza.mak.data.database.MIGRATION_1_2
 import dev.retza.mak.data.database.MIGRATION_2_3
 import dev.retza.mak.data.database.MIGRATION_3_4
+import dev.retza.mak.data.database.MIGRATION_4_5
 import androidx.sqlite.db.SupportSQLiteDatabase
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -75,7 +76,7 @@ class RoomMigrationTest {
             )
         }
 
-        helper.runMigrationsAndValidate(DATABASE_NAME, 4, true, MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).use { db ->
+        helper.runMigrationsAndValidate(DATABASE_NAME, 5, true, MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).use { db ->
             db.query("SELECT name, is_active FROM semesters WHERE id = 1").use { cursor ->
                 assertTrue(cursor.moveToFirst())
                 assertEquals("Semestr", cursor.getString(0))
@@ -100,7 +101,7 @@ class RoomMigrationTest {
                 assertTrue(cursor.moveToFirst())
                 assertEquals("Matematyka", cursor.getString(0))
             }
-            db.query("SELECT COUNT(*) FROM classes").use { cursor ->
+            db.query("SELECT COUNT(*) FROM classes WHERE starts_on IS NULL AND ends_before IS NULL").use { cursor ->
                 assertTrue(cursor.moveToFirst())
                 assertEquals(2, cursor.getInt(0))
             }

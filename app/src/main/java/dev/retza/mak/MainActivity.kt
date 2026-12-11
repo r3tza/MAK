@@ -68,6 +68,7 @@ class MainActivity : ComponentActivity() {
     private val syncWorkScheduler: SyncWorkScheduler by inject()
     private val openTodayRequests = Channel<Unit>(Channel.CONFLATED)
     private val openPlanRequests = Channel<String>(Channel.CONFLATED)
+    private val openUpdateRequests = Channel<Unit>(Channel.CONFLATED)
     private var splashReleased by mutableStateOf(false)
 
     override fun attachBaseContext(newBase: Context) {
@@ -179,6 +180,7 @@ class MainActivity : ComponentActivity() {
                             feedback = feedbackController.feedback,
                             openTodayRequests = openTodayRequests.receiveAsFlow(),
                             openPlanRequests = openPlanRequests.receiveAsFlow(),
+                            openUpdateRequests = openUpdateRequests.receiveAsFlow(),
                             onCreateExportDocument = { exportLauncher.launch("mak-plan.json") },
                             onImportPlan = { importLauncher.launch(arrayOf("application/json")) },
                             notificationsBlocked = notificationsBlocked,
@@ -268,11 +270,17 @@ class MainActivity : ComponentActivity() {
             openPlanRequests.trySend(date)
             intent.removeExtra(EXTRA_OPEN_PLAN_DATE)
         }
+        if (intent.getBooleanExtra(EXTRA_OPEN_UPDATE, false)) {
+            openUpdateRequests.trySend(Unit)
+            intent.removeExtra(EXTRA_OPEN_UPDATE)
+            if (updateViewModel.state.value.availableUpdate == null) updateViewModel.checkNowImmediately()
+        }
     }
 
     companion object {
         private const val THEME_WAIT_MILLIS = 1_000L
         const val EXTRA_OPEN_TODAY = "dev.retza.mak.extra.OPEN_TODAY"
         const val EXTRA_OPEN_PLAN_DATE = "dev.retza.mak.extra.OPEN_PLAN_DATE"
+        const val EXTRA_OPEN_UPDATE = "dev.retza.mak.extra.OPEN_UPDATE"
     }
 }

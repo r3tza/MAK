@@ -20,6 +20,7 @@ import dev.retza.mak.update.UpdateInfo
 import dev.retza.mak.update.UpdateUiState
 import dev.retza.mak.ui.theme.MAKTheme
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -52,11 +53,17 @@ class UpdateScreenTest {
                 checkStatus = UpdateCheckStatus.Available,
                 availableUpdate = release,
                 downloadStatus = UpdateDownloadStatus.Downloading
-            ).copy(downloadedBytes = 2048, downloadTotalBytes = 4096),
+            ).copy(downloadedBytes = 2_000_000, downloadTotalBytes = 4_000_000),
             onCancel = { cancelled = true }
         )
 
-        composeTestRule.onNodeWithText("Pobrano 2 z 4 KB").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Pobrano", substring = true)
+            .assertIsDisplayed()
+            .assert(SemanticsMatcher("both sizes use MB") { node ->
+                val text = node.config[SemanticsProperties.Text].joinToString(" ")
+                Regex("""Pobrano 2(?:[,.]0+)?[\s\p{Zs}]*MB z 4(?:[,.]0+)?[\s\p{Zs}]*MB""")
+                    .matches(text)
+            })
         composeTestRule.onNodeWithText("Anuluj").performClick()
         assertTrue(cancelled)
     }
@@ -88,6 +95,33 @@ class UpdateScreenTest {
         composeTestRule.onNodeWithContentDescription("Błąd: Plik zawiera inną aplikację.").assertExists()
     }
 
+    @Test
+    fun cancelledInstallSwitchesFromRetryInstallToRedownload() {
+        var installCalls = 0
+        var downloadCalls = 0
+        val currentState = androidx.compose.runtime.mutableStateOf(state(
+            checkStatus = UpdateCheckStatus.Available,
+            availableUpdate = release,
+            downloadStatus = UpdateDownloadStatus.InstallCancelled
+        ).copy(canRetryInstallation = true))
+        show(
+            stateProvider = { currentState.value },
+            onInstall = { installCalls++ },
+            onDownload = { downloadCalls++ }
+        )
+
+        composeTestRule.onNodeWithText("Instalacja została anulowana.").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Ponów instalację").performClick()
+        assertEquals(1, installCalls)
+        assertEquals(0, downloadCalls)
+
+        currentState.value = currentState.value.copy(canRetryInstallation = false)
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Pobierz ponownie").performClick()
+        assertEquals(1, installCalls)
+        assertEquals(1, downloadCalls)
+    }
+
     private val release = UpdateInfo(
         200,
         "0.2.0",
@@ -110,19 +144,22 @@ class UpdateScreenTest {
     )
 
     private fun show(
-        state: UpdateUiState,
+        state: UpdateUiState? = null,
+        stateProvider: (() -> UpdateUiState)? = null,
         onCheck: () -> Unit = {},
         onDownload: () -> Unit = {},
-        onCancel: () -> Unit = {}
+        onCancel: () -> Unit = {},
+        onInstall: () -> Unit = {}
     ) {
         composeTestRule.setContent {
             MAKTheme() {
                 Box(Modifier.width(320.dp).height(900.dp)) {
                     UpdateScreen(
-                        state = state,
+                        state = stateProvider?.invoke() ?: requireNotNull(state),
                         onCheckNow = onCheck,
                         onDownload = onDownload,
-                        onCancelDownload = onCancel
+                        onCancelDownload = onCancel,
+                        onInstall = onInstall
                     )
                 }
             }

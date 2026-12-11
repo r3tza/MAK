@@ -20,6 +20,8 @@ import dev.retza.mak.domain.Recurrence
 import dev.retza.mak.text.polishPlural
 import dev.retza.mak.domain.toLocalDateOrNull
 import dev.retza.mak.ui.dayNames
+import dev.retza.mak.ui.longDateFormatter
+import java.time.LocalDate
 import dev.retza.mak.ui.components.FieldError
 import dev.retza.mak.ui.components.FieldErrorUi
 import dev.retza.mak.ui.components.MakDatePickerField
@@ -97,7 +99,8 @@ data class ClassEditUiState(
     val errors: Map<ClassEditField, FieldErrorUi> = emptyMap(),
     val isSaving: Boolean = false,
     val pendingHiddenData: HiddenDataWarningUi? = null,
-    val showDiscardConfirmation: Boolean = false
+    val showDiscardConfirmation: Boolean = false,
+    val editFromDate: LocalDate? = null
 )
 
 @Composable
@@ -138,7 +141,12 @@ fun ClassEditScreen(
     }
     var showMoreOptions by remember { mutableStateOf(false) }
     MakScreenContent(modifier = modifier.verticalScroll(rememberScrollState())) {
-        MakScreenIntro("Najpierw termin i przedmiot. Resztę możesz uzupełnić później.")
+        MakScreenIntro(
+            state.editFromDate?.let {
+                "Edytujesz terminy od ${it.format(longDateFormatter)}. Wcześniejsze terminy zostaną bez zmian."
+            }
+                ?: "Najpierw termin i przedmiot. Resztę możesz uzupełnić później."
+        )
         Column(verticalArrangement = Arrangement.spacedBy(MakSpacing.md)) {
             MakField(
                 label = "Nazwa przedmiotu",

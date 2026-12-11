@@ -15,6 +15,7 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -52,14 +53,44 @@ class ExportImporterTest {
     }
 
     @Test
-    fun currentVersionFileKeepsNoteDate() {
+    fun versionFourFileKeepsNoteDateAndHasNoClassPeriod() {
         val snapshot = snapshotWithMovedOccurrenceNote()
-        assertEquals(ExportSchema.VERSION, snapshot.schemaVersion)
+        assertEquals(ExportSchema.WITHOUT_CLASS_PERIODS_VERSION, snapshot.schemaVersion)
 
         val result = ExportImporter.prepare(snapshot)
 
-        val note = (result as ImportSnapshotResult.Ready).data.semesters.single().occurrenceNotes.single()
+        val semester = (result as ImportSnapshotResult.Ready).data.semesters.single()
+        val note = semester.occurrenceNotes.single()
         assertEquals(LocalDate.of(2026, 10, 8), note.occurrenceDate)
+        assertNull(semester.classes.single().startsOn)
+        assertNull(semester.classes.single().endsBefore)
+    }
+
+    @Test
+    fun versionFiveRoundTripPreservesTheClassPeriod() {
+        val original = (ExportImporter.prepare(validSnapshot()) as ImportSnapshotResult.Ready).data
+        val semester = original.semesters.single()
+        val startsOn = LocalDate.of(2026, 10, 6)
+        val endsBefore = LocalDate.of(2026, 11, 4)
+        val bounded = semester.classes.single().copy(startsOn = startsOn, endsBefore = endsBefore)
+        val exported = ExportSnapshot.from(original.copy(semesters = listOf(semester.copy(classes = listOf(bounded)))))
+
+        val restored = ExportImporter.prepare(JsonExportCodec.decode(JsonExportCodec.encode(exported)))
+
+        assertEquals(ExportSchema.VERSION, exported.schemaVersion)
+        assertEquals(bounded, (restored as ImportSnapshotResult.Ready).data.semesters.single().classes.single())
+    }
+
+    @Test
+    fun rejectsAClassPeriodThatEndsBeforeItStarts() {
+        val snapshot = validSnapshot()
+        val semester = snapshot.semesters.single()
+        val broken = semester.classes.single().copy(startsOn = "2026-11-01", endsBefore = "2026-10-01")
+        val result = ExportImporter.prepare(
+            snapshot.copy(schemaVersion = ExportSchema.VERSION, semesters = listOf(semester.copy(classes = listOf(broken))))
+        )
+
+        assertTrue((result as ImportSnapshotResult.Invalid).errors.single().contains("niepoprawny okres"))
     }
 
     @Test

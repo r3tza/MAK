@@ -41,7 +41,7 @@ class PlanBackupServiceTest {
 
     @Test
     fun fileFromANewerVersionAsksToUpdateTheApp() {
-        val newer = """{"schemaVersion":5,"studyPrograms":[],"semesters":[],"daysOff":[]}"""
+        val newer = """{"schemaVersion":${ExportSchema.VERSION + 1},"studyPrograms":[],"semesters":[],"daysOff":[]}"""
 
         val result = service.prepareImport(newer.toByteArray())
 

@@ -5,7 +5,7 @@ import java.time.LocalDate
 object MakRoutes {
     const val Today = "today"
     const val Schedule = "schedule"
-    const val Edit = "edit?classId={classId}&date={date}"
+    const val Edit = "edit?classId={classId}&date={date}&fromDate={fromDate}"
     const val Occurrence = "occurrence/{classId}/{date}"
     const val SemesterGraph = "semester-graph/{semesterId}"
     const val Semester = "semester/{semesterId}"
@@ -36,8 +36,8 @@ fun occurrenceRoute(occurrenceId: String): String {
     return "occurrence/${parts[0]}/${parts.getOrElse(1) { "" }}"
 }
 
-fun editRoute(classId: Long, date: String): String =
-    "edit?classId=$classId&date=$date"
+fun editRoute(classId: Long, date: String, fromDate: String? = null): String =
+    "edit?classId=$classId&date=$date" + (fromDate?.let { "&fromDate=$it" } ?: "")
 
 /** Never navigate to [MakRoutes.Edit] itself: Navigation would pass its placeholders as argument values. */
 fun newClassRoute(date: LocalDate? = null): String =

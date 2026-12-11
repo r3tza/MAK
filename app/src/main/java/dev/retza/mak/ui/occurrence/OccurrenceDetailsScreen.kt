@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.widthIn
 import dev.retza.mak.ui.MakContentMaxWidth
+import dev.retza.mak.ui.fullDateFormatter
 import dev.retza.mak.domain.toLocalDateOrNull
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -71,7 +72,12 @@ fun OccurrenceDetailsScreen(
     onRoomDraftChanged: (String) -> Unit,
     onSaveSharedNote: () -> Unit,
     onSaveOccurrenceNote: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showEditScope: Boolean = false,
+    onDismissEditScope: () -> Unit = {},
+    onEditSingleOccurrence: () -> Unit = {},
+    onEditFromSelectedDate: () -> Unit = {},
+    onEditSeries: () -> Unit = {}
 ) {
     if (state.notFound) {
         MakScreenContent(modifier = modifier.fillMaxSize()) {
@@ -107,6 +113,21 @@ fun OccurrenceDetailsScreen(
             state = state,
             onOpenOccurrenceEdit = onOpenOccurrenceEdit,
             onRestoreOccurrence = onRequestRestore
+        )
+    }
+
+    if (showEditScope && state.canEditBaseClass && state.status != OccurrenceStatusUi.OneOff) {
+        val originalDate = state.baseDate.toLocalDateOrNull()?.takeIf { state.baseDate != state.currentDate }
+        MakDialog(
+            title = "Zakres edycji",
+            description = originalDate?.let { "Termin z planu przypada na ${it.format(fullDateFormatter)}." },
+            onDismiss = onDismissEditScope,
+            dismissAction = MakDialogAction("Anuluj", onDismissEditScope),
+            choices = buildList {
+                if (state.canChangeOccurrence) add(MakDialogAction("Tylko ten termin", onEditSingleOccurrence))
+                add(MakDialogAction("Od wybranej daty", onEditFromSelectedDate))
+                add(MakDialogAction("Cała seria", onEditSeries))
+            }
         )
     }
 

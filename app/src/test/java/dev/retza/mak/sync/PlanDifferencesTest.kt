@@ -2,6 +2,7 @@ package dev.retza.mak.sync
 
 import dev.retza.mak.data.repository.toEntity
 import java.time.DayOfWeek
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -43,6 +44,18 @@ class PlanDifferencesTest {
 
         assertEquals(listOf(ClassField.ROOM, ClassField.NOTE), differences.map { it.field })
         assertTrue(differences.all { it.phoneKey != null && it.driveKey != null })
+    }
+
+    @Test
+    fun classPeriodIsAppliedWithThePickedSlot() {
+        val phone = basePlan()
+        val end = LocalDate.of(2026, 11, 5)
+        val drive = basePlan(classes = listOf(phone.semesters.single().classes.single().toEntity().copy(endsBefore = end)))
+        val difference = planDifferences(phone, drive, phone).single()
+
+        assertEquals(ClassField.SLOT, difference.field)
+        val result = mergePlans(phone, drive, listOf(difference), mapOf(difference to PlanSide.DRIVE))
+        assertEquals(end, (result as PlanMergeResult.Ready).data.semesters.single().classes.single().endsBefore)
     }
 
     @Test

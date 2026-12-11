@@ -104,7 +104,9 @@ data class ClassItem(
     val group: String? = null,
     val recurrence: Recurrence = Recurrence.EVERY_WEEK,
     val date: LocalDate? = null,
-    val classNote: String? = null
+    val classNote: String? = null,
+    val startsOn: LocalDate? = null,
+    val endsBefore: LocalDate? = null
 ) {
     init {
         require(endTime.isAfter(startTime)) {
