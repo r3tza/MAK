@@ -19,7 +19,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -76,6 +79,66 @@ class ScheduleScreenTest {
 
         composeTestRule.onNodeWithText("Dzień wolny: Rektorskie").assertIsDisplayed()
         composeTestRule.onNodeWithText("Brak zajęć w tym dniu dla wybranego kierunku.").assertDoesNotExist()
+    }
+
+    @Test
+    fun listDayLongPressSelectsDayAndOpensMenuWithBothActionsAt320Dp() {
+        var selectedDay: String? = null
+        var addedOneOff = 0
+        var markedFree = 0
+        setScheduleContent(
+            state = scheduleState(),
+            onDaySelected = { selectedDay = it },
+            onAddOneOff = { addedOneOff += 1 },
+            onMarkFree = { markedFree += 1 }
+        )
+
+        composeTestRule.onNodeWithContentDescription("Poniedziałek, 3 września 2026")
+            .performTouchInput { longClick() }
+
+        assertEquals("2026-09-03", selectedDay)
+        composeTestRule.onNodeWithText("Poniedziałek, 3 września 2026").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Oznacz jako wolny").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Dodaj termin jednorazowy").assertIsDisplayed().performClick()
+        composeTestRule.onNodeWithText("Oznacz jako wolny").assertDoesNotExist()
+        assertEquals(1, addedOneOff)
+        assertEquals(0, markedFree)
+    }
+
+    @Test
+    fun listDayMenuOpensFromAccessibilityActionWithoutMarkFreeOnFreeDayAt320Dp() {
+        setScheduleContent(
+            state = scheduleState().copy(
+                freeDay = FreeDayNoteUi("Dzień wolny: Rektorskie", "Zajęcia cykliczne się nie odbywają.")
+            )
+        )
+        val day = composeTestRule.onNodeWithContentDescription("Poniedziałek, 1 września 2026")
+        assertEquals("Opcje dnia", day.fetchSemanticsNode().config.getOrNull(SemanticsActions.OnLongClick)?.label)
+
+        day.performSemanticsAction(SemanticsActions.OnLongClick)
+
+        composeTestRule.onNodeWithText("Dodaj termin jednorazowy").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Oznacz jako wolny").assertDoesNotExist()
+    }
+
+    @Test
+    fun listShowsCancelledToggleSharedWithCalendarAt320Dp() {
+        var showCancelled: Boolean? = null
+        setScheduleContent(
+            state = scheduleState(
+                filters = listOf(
+                    ScheduleFilterUi(null, "Wszystkie", true),
+                    ScheduleFilterUi(3L, "Informatyka", false)
+                )
+            ),
+            onShowCancelledChanged = { showCancelled = it }
+        )
+
+        val toggle = composeTestRule.onNodeWithText("Pokaż odwołane").assertIsDisplayed()
+        val dayTitle = composeTestRule.onNodeWithText("Poniedziałek").assertIsDisplayed()
+        assertTrue(toggle.fetchSemanticsNode().boundsInRoot.top < dayTitle.fetchSemanticsNode().boundsInRoot.top)
+        toggle.performClick()
+        assertEquals(true, showCancelled)
     }
 
     @Test
@@ -511,6 +574,8 @@ class ScheduleScreenTest {
         onFilterSelected: (Long?) -> Unit = {},
         onAddOneOff: () -> Unit = {},
         onShowCancelledChanged: (Boolean) -> Unit = {},
+        onDaySelected: (String) -> Unit = {},
+        onMarkFree: () -> Unit = {},
         fontScale: Float? = null,
         height: androidx.compose.ui.unit.Dp = 720.dp
     ) {
@@ -525,14 +590,14 @@ class ScheduleScreenTest {
                             onViewChanged = {},
                             onPreviousWeek = {},
                             onNextWeek = {},
-                            onDaySelected = {},
+                            onDaySelected = onDaySelected,
                             onFilterSelected = onFilterSelected,
                             onPreviousMonth = {},
                             onNextMonth = {},
                             onCalendarDaySelected = {},
                             onShowCancelledChanged = onShowCancelledChanged,
                             onAddOneOff = onAddOneOff,
-                            onMarkFree = {},
+                            onMarkFree = onMarkFree,
                             onOpenClass = {},
                             onSaveWeekCorrection = { _, _ -> },
                             onClearWeekCorrection = {},

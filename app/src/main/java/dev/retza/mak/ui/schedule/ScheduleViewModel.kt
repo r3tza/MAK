@@ -183,13 +183,18 @@ class ScheduleViewModel(
         }
     }
 
-    fun openNewClassForSelectedCalendarDay() {
-        effectsChannel.trySend(ScheduleEffect.OpenNewClassEditor(controls.value.calendarDate))
+    fun openNewClassForSelectedDay() {
+        effectsChannel.trySend(ScheduleEffect.OpenNewClassEditor(selectedDayOfShownView()))
     }
 
-    fun markSelectedCalendarDayFree() {
+    fun markSelectedDayFree() {
         val data = activePlan.value?.data ?: return
-        effectsChannel.trySend(ScheduleEffect.OpenFreeDayEditor(data.semester.id, controls.value.calendarDate))
+        effectsChannel.trySend(ScheduleEffect.OpenFreeDayEditor(data.semester.id, selectedDayOfShownView()))
+    }
+
+    // Each view keeps its own selected day: the list a day of the shown week, the calendar a day of the month.
+    private fun selectedDayOfShownView(): LocalDate = controls.value.let {
+        if (it.scheduleView == ScheduleView.Calendar) it.calendarDate else it.scheduleDate
     }
 
     fun saveVisibleWeekOverride(weekType: WeekType, scope: WeekOverrideScope) {

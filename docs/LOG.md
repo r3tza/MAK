@@ -2,6 +2,16 @@
 
 Najnowsze wpisy są u góry. Czytaj kilka ostatnich przy rozpoczynaniu pracy. Trwałe reguły są w `PRODUCT.md`, `DOMAIN.md`, `FEATURES.md`, `ARCHITECTURE.md` i `STACK.md`. Archiwum jest zapisem historii, nie źródłem bieżącego statusu.
 
+## 2026-12-11: Szablon pull requesta
+
+- Decyzja użytkownika: opis pull requesta ma trzy sekcje, „Zmiany”, „Testy” i „Uwagi”, z szablonu `.github/pull_request_template.md`. Identyfikatory zadań idą do „Zmian”, a zrzuty, niesprawdzone elementy i uwagi o gałęzi do „Uwag” (`WORKFLOW.md`, sekcja „Gałąź i pull request”).
+
+## 2026-12-11: Menu dnia i „Pokaż odwołane” na liście planu (I-118, I-119)
+
+- Decyzja użytkownika: przytrzymanie dnia w pasku tygodnia widoku „Lista” wybiera ten dzień i otwiera menu z jego datą oraz akcjami „Dodaj termin jednorazowy” i „Oznacz jako wolny”. Akcje działają jak przyciski pod nagłówkiem dnia w kalendarzu. W dniu wolnym menu nie ma „Oznacz jako wolny”. Czytnik ekranu dostaje akcję „Opcje dnia”.
+- Decyzja użytkownika: pole „Pokaż odwołane” jest w obu widokach nad nagłówkiem wybranego dnia, na liście pod polem „Kierunek”. Oba widoki używają jednego ustawienia. Odrzucone: jedno pole pod przełącznikiem Lista/Kalendarz, bo w obu widokach odsuwa pierwsze zajęcia niżej.
+- Wygląd według makiety w artefakcie „MAK: menu dnia i odwołane zajęcia”, zaakceptowanej 2026-12-11.
+
 ## 2026-12-11: Kalendarz Google (I-117)
 
 - Decyzja użytkownika: opcjonalna, domyślnie wyłączona funkcja zapisuje zajęcia aktywnego semestru jako wydarzenia w wybranym kalendarzu Google na telefonie przez `CalendarContract`. Android przesyła je na konto Google, więc MAK nie potrzebuje nowego zakresu OAuth ani własnego połączenia z siecią. Odrzucone: plik `.ics`, bo aplikacja Kalendarz Google na Androidzie go nie importuje, oraz Google Calendar API, także z zakresem `calendar.app.created`, bo wymaga sieci, nowego zakresu OAuth i prawdopodobnie weryfikacji przez Google.
@@ -156,24 +166,3 @@ Najnowsze wpisy są u góry. Czytaj kilka ostatnich przy rozpoczynaniu pracy. Tr
 - Wykonanie (agent na zlecenie użytkownika, polecenie „wykonaj wszystkie poprawki z audytu”): ViewModele ekranów są pobierane w celach nawigacji, a w `MainActivity` zostały cztery ViewModele powłoki; `SemesterViewModel` żyje w podgrafie semestru i zbiera `observeSemesterConfiguration`. Dopuszczanie edycji wobec synchronizacji trzyma ViewModel przez `PlanEditSession` zamiast kompozycyjnego `TrackPlanEditing`; wpisany znak trafia do stanu od razu, a odświeżenie przed edycją zachowuje wpisany tekst (regresja znaleziona przy odbiorze: pierwszy znak trafiał na koniec tekstu). Górny pasek deklaruje cel nawigacji (`TopBarState`). Widget i synchronizacja obserwują jeden strumień `PlanChanges`, a własny zapis pobranego planu rozpoznaje skrót planu. Kontrakt kopii zapasowej używa rekordów zamiast encji Room, a sprawdzenie i zastąpienie planu to jedna transakcja `replaceIfCurrent` w `data`. Identyfikatory w domenie i stanie interfejsu są `Long`. Nowe pakiety `settings` i `text`; `ActivePlanSource` w `data`.
 - Decyzje agenta przy planowaniu, zatwierdzone przez użytkownika: komunikaty dat w kreatorze ujednolicone z ekranem semestru („Podaj poprawną datę.”, „Koniec nie może być wcześniejszy od początku.”; zgoda 2026-10-11); semestr zastępczy po usunięciu, imporcie i synchronizacji to semestr obejmujący dziś, a bez takiego najpóźniej zaczynający się; B6 zrobione tylko dla kart (zgoda na te dwie decyzje 2026-10-10) (kropka koloru i znaczniki kalendarza czytają motyw w funkcji `@Composable`).
 - Decyzja użytkownika z 2026-10-10: widget zachowuje wszystkie rozmiary z `FEATURES.md`. Odrzucone: zmniejszenie liczby rozmiarów (druga część G1 z audytu), bo użytkownik woli więcej możliwości dopasowania widgetu niż niewielki zysk wydajności.
-
-## 2026-10-10: Decyzje po audycie jakości kodu (I-84 do I-90)
-
-- Fakty: Audyt z 2026-10-09 (plik `docs/audit_09102026.md`, usunięty 2026-10-11, jest w historii repozytorium) wskazał reguły planu liczone poza `ScheduleResolver`, wszystkie ViewModele w zakresie `MainActivity`, encje Room w kontrakcie kopii zapasowej, nadmiarowe uruchomienia synchronizacji, martwy kod i kilka odstępstw od zapisanych zasad.
-- Decyzje użytkownika:
-  - Reguły planu przechodzą do `ScheduleResolver` przed I-81. `ResolvedSchedule` zwraca odwołane terminy, status terminu i stan tygodnia, a szczegóły terminu, „Plan”, „Dzisiaj” i widget biorą je z wyniku resolvera (I-85).
-  - Próg okienek trafia do `PlanDisplaySettings`, a liczbę okienek zwraca `ActivePlan`, aby widget i powiadomienia mogły je kiedyś pokazać bez osobnego strumienia ustawień. Granice „minimalna przerwa do 20 minut” i „próg okienka od 20 minut” są w jednym obiekcie domenowym (I-85).
-  - Zakres ViewModeli: `AppViewModel`, `SettingsViewModel`, `UpdateViewModel` i `SyncViewModel` zostają w `MainActivity`, bo obsługują powłokę aplikacji. `TodayViewModel`, `ScheduleViewModel`, `OccurrenceViewModel`, `ClassEditViewModel`, `SetupViewModel` i `StudyProgramsViewModel` są pobierane w celu nawigacji przez `koinViewModel()`. `SemesterViewModel` żyje w zakresie podgrafu semestru, bo ekran semestru i jego podekrany dzielą szkic (I-86).
-  - Kontrakt kopii zapasowej i synchronizacji używa zwykłego modelu zamiast encji Room, a sprawdzenie i zastąpienie planu przy synchronizacji są jedną transakcją w `data` (I-87, przed I-81).
-  - Wyzwalacze synchronizacji są węższe: próba „po otwarciu aplikacji” startuje z `MainActivity`, a nie przy każdym starcie procesu; po zamknięciu formularza tylko wtedy, gdy poprzednia próba czekała na formularz. Własny zapis pobranego planu rozpoznaje skrót planu zamiast okna 2 sekund (I-88).
-  - Poprawki z audytu (I-84 do I-90) są wykonywane na gałęzi I-79 (`task/I-79-hide-study-programs`), a nie na osobnych gałęziach od `main`, bo zmieniają te same pliki co I-79.
-  - Pozostałe propozycje audytu są zaakceptowane i rozpisane w I-84, I-88, I-89 i I-90. Zmniejszenie liczby rozmiarów widgetu (G1) wymaga osobnego wariantu, bo progi opisuje `FEATURES.md`.
-
-## 2026-10-09: Wykonanie I-79 (ukrywanie kierunków)
-
-- Decyzja użytkownika: gdy na telefonie są ukryte wszystkie kierunki aktywnego semestru, widget pokazuje datę i tekst „Wszystkie kierunki są ukryte na tym telefonie.”, tak jak „Dzisiaj”. Odrzucone: widget jak w dniu bez zajęć, bo sugerowałby wolny dzień.
-- Wykonanie (agent na zlecenie użytkownika): filtr ukrytych kierunków usuwa tylko ich zajęcia, a przypisania zostawia, aby przy wszystkich ukrytych „Dzisiaj” dalej pokazywało tydzień semestru, jak na makiecie D7. Opcje pola „Kierunek” i legenda kalendarza w „Planie” pomijają ukryte kierunki przez `visibleAssignments`.
-- Decyzja użytkownika po przeglądzie kodu I-79: przefiltrowany plan ma osobny typ `VisiblePlanData`, który tworzy tylko `visibleTo`; `ActivePlanProvider.schedule` i wariant `resolve` dla wielu dni przyjmują ten typ, więc „Plan” i planer powiadomień filtrują raz, a siatka kalendarza nie dostanie ukrytych zajęć przez pomyłkę. Odrzucone: filtrowanie już w `ActivePlanSource`, bo szczegóły terminu i formularz potrzebują pełnych danych. Zapominanie ukrycia kierunków, których już nie ma, robi jeden obserwator listy kierunków (`retainExistingHiddenPrograms` w `MakApplication`) zamiast `StudyProgramsViewModel` i bramki synchronizacji; czyszczenie po pierwszym pobraniu i imporcie zostaje jawne. Przeniesienie `SettingsPreferences` poza pakiet `ui` trafiło do pomysłów w `QUEUE.md`.
-- Naprawa przy odbiorze I-79 (agent na zlecenie użytkownika): widget nie odświeżał się po zmianie danych albo ustawień w ciągu około 45 sekund od poprzedniego odświeżenia, bo aktualizacja działającej sesji Glance tylko przerysowuje treść, a dane były wczytywane raz przed `provideContent`. Widget obserwuje teraz dane w sesji przez `WidgetPlanLoader.states()`.
-
-Limit: 20 wpisów datowanych. Przy dodaniu kolejnego przenieś najstarszy do `log_archive/<rok>.md` w tym samym commicie. Zachowaj treść i kolejność archiwizowanych wpisów.

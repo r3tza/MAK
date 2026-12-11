@@ -3,6 +3,7 @@ package dev.retza.mak.ui.schedule
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,8 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.EventBusy
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -189,6 +193,9 @@ fun ScheduleScreen(
                 onNextWeek = onNextWeek,
                 onDaySelected = onDaySelected,
                 onFilterSelected = onFilterSelected,
+                onShowCancelledChanged = onShowCancelledChanged,
+                onAddOneOff = onAddOneOff,
+                onMarkFree = onMarkFree,
                 onOpenClass = onOpenClass,
                 onEditWeek = { showWeekDialog = true }
             )
@@ -230,6 +237,9 @@ private fun ListView(
     onNextWeek: () -> Unit,
     onDaySelected: (String) -> Unit,
     onFilterSelected: (Long?) -> Unit,
+    onShowCancelledChanged: (Boolean) -> Unit,
+    onAddOneOff: () -> Unit,
+    onMarkFree: () -> Unit,
     onOpenClass: (String) -> Unit,
     onEditWeek: () -> Unit
 ) {
@@ -240,10 +250,22 @@ private fun ListView(
             onNextWeek = onNextWeek,
             onEditWeek = onEditWeek
         )
-        DaySelector(days = state.days, onDaySelected = onDaySelected)
+        DaySelector(
+            days = state.days,
+            isSelectedDayFree = state.freeDay != null,
+            onDaySelected = onDaySelected,
+            onAddOneOff = onAddOneOff,
+            onMarkFree = onMarkFree
+        )
         if (state.filters.isNotEmpty()) {
             ScheduleFilterSection(filters = state.filters, onFilterSelected = onFilterSelected)
         }
+        MakCheckbox(
+            label = "Pokaż odwołane",
+            checked = state.showCancelled,
+            onCheckedChange = onShowCancelledChanged,
+            modifier = Modifier.padding(bottom = MakSpacing.md)
+        )
         MakRowTitle(title = state.selectedDayLabel, meta = state.selectedDayCountLabel)
         state.freeDay?.let { MakNoteBanner(title = it.title, subtitle = it.subtitle, role = MakNoteRole.Neutral) }
         if (state.items.isEmpty()) {
@@ -426,8 +448,14 @@ private fun ScheduleFilterSection(
 @Composable
 private fun DaySelector(
     days: List<ScheduleDayUi>,
-    onDaySelected: (String) -> Unit
+    isSelectedDayFree: Boolean,
+    onDaySelected: (String) -> Unit,
+    onAddOneOff: () -> Unit,
+    onMarkFree: () -> Unit
 ) {
+    // A long press selects the day first, so the menu always acts on the selected day.
+    // The menu keeps the pressed day's id, so it opens before the new selection reaches the state.
+    var menuDayId by rememberSaveable { mutableStateOf<String?>(null) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -437,38 +465,89 @@ private fun DaySelector(
     ) {
         days.forEach { day ->
             val selected = day.isSelected
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
-                    .selectable(
-                        selected = selected,
-                        enabled = day.isEnabled,
-                        role = Role.Tab,
-                        onClick = { onDaySelected(day.id) }
+            Box(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
+                        .combinedClickable(
+                            enabled = day.isEnabled,
+                            role = Role.Tab,
+                            onLongClickLabel = "Opcje dnia",
+                            onLongClick = {
+                                onDaySelected(day.id)
+                                menuDayId = day.id
+                            },
+                            onClick = { onDaySelected(day.id) }
+                        )
+                        .heightIn(min = 48.dp)
+                        .padding(vertical = MakSpacing.sm)
+                        .semantics {
+                            contentDescription = day.accessibilityLabel
+                            this.selected = selected
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(MakSpacing.xs)
+                ) {
+                    Text(
+                        day.shortLabel,
+                        fontSize = 12.sp,
+                        color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    .heightIn(min = 48.dp)
-                    .padding(vertical = MakSpacing.sm)
-                    .semantics {
-                        contentDescription = day.accessibilityLabel
-                        this.selected = selected
-                    },
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(MakSpacing.xs)
-            ) {
-                Text(
-                    day.shortLabel,
-                    fontSize = 12.sp,
-                    color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    day.dateLabel,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                    Text(
+                        day.dateLabel,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                DayMenu(
+                    expanded = menuDayId == day.id,
+                    title = day.accessibilityLabel,
+                    canMarkFree = !isSelectedDayFree,
+                    onDismiss = { menuDayId = null },
+                    onAddOneOff = onAddOneOff,
+                    onMarkFree = onMarkFree
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun DayMenu(
+    expanded: Boolean,
+    title: String,
+    canMarkFree: Boolean,
+    onDismiss: () -> Unit,
+    onAddOneOff: () -> Unit,
+    onMarkFree: () -> Unit
+) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = MakSpacing.lg, vertical = MakSpacing.sm)
+        )
+        DropdownMenuItem(
+            text = { Text("Dodaj termin jednorazowy") },
+            leadingIcon = { Icon(Icons.Outlined.Add, contentDescription = null) },
+            onClick = {
+                onDismiss()
+                onAddOneOff()
+            }
+        )
+        if (canMarkFree) {
+            DropdownMenuItem(
+                text = { Text("Oznacz jako wolny") },
+                leadingIcon = { Icon(Icons.Outlined.EventBusy, contentDescription = null) },
+                onClick = {
+                    onDismiss()
+                    onMarkFree()
+                }
+            )
         }
     }
 }
