@@ -89,8 +89,8 @@ class ScheduleScreenTest {
         setScheduleContent(
             state = scheduleState(),
             onDaySelected = { selectedDay = it },
-            onListDayAddOneOff = { addedOneOff += 1 },
-            onListDayMarkFree = { markedFree += 1 }
+            onAddOneOff = { addedOneOff += 1 },
+            onMarkFree = { markedFree += 1 }
         )
 
         composeTestRule.onNodeWithContentDescription("Poniedziałek, 3 września 2026")
@@ -575,8 +575,7 @@ class ScheduleScreenTest {
         onAddOneOff: () -> Unit = {},
         onShowCancelledChanged: (Boolean) -> Unit = {},
         onDaySelected: (String) -> Unit = {},
-        onListDayAddOneOff: () -> Unit = {},
-        onListDayMarkFree: () -> Unit = {},
+        onMarkFree: () -> Unit = {},
         fontScale: Float? = null,
         height: androidx.compose.ui.unit.Dp = 720.dp
     ) {
@@ -598,9 +597,7 @@ class ScheduleScreenTest {
                             onCalendarDaySelected = {},
                             onShowCancelledChanged = onShowCancelledChanged,
                             onAddOneOff = onAddOneOff,
-                            onMarkFree = {},
-                            onListDayAddOneOff = onListDayAddOneOff,
-                            onListDayMarkFree = onListDayMarkFree,
+                            onMarkFree = onMarkFree,
                             onOpenClass = {},
                             onSaveWeekCorrection = { _, _ -> },
                             onClearWeekCorrection = {},

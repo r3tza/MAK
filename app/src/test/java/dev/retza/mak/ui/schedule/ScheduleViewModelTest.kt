@@ -679,30 +679,32 @@ class ScheduleViewModelTest {
     }
 
     @Test
-    fun openNewClassForSelectedCalendarDayEmitsEffectWithSelectedDate() = runTest(mainDispatcher) {
+    fun openNewClassForSelectedDayInCalendarUsesTheCalendarDay() = runTest(mainDispatcher) {
         val repository = FakeRepository()
         val viewModel = viewModel(repository)
         val effects = mutableListOf<ScheduleEffect>()
         backgroundScope.launch { viewModel.effects.collect { effects += it } }
         advanceUntilIdle()
 
+        viewModel.selectView(ScheduleView.Calendar)
         viewModel.selectCalendarDay("2026-10-05")
-        viewModel.openNewClassForSelectedCalendarDay()
+        viewModel.openNewClassForSelectedDay()
         advanceUntilIdle()
 
         assertEquals(listOf(ScheduleEffect.OpenNewClassEditor(LocalDate.of(2026, 10, 5))), effects)
     }
 
     @Test
-    fun markSelectedCalendarDayFreeOpensEditorForSelectedDay() = runTest(mainDispatcher) {
+    fun markSelectedDayFreeInCalendarUsesTheCalendarDay() = runTest(mainDispatcher) {
         val repository = FakeRepository()
         val viewModel = viewModel(repository)
         val effects = mutableListOf<ScheduleEffect>()
         backgroundScope.launch { viewModel.effects.collect { effects += it } }
         advanceUntilIdle()
 
+        viewModel.selectView(ScheduleView.Calendar)
         viewModel.selectCalendarDay("2026-10-05")
-        viewModel.markSelectedCalendarDayFree()
+        viewModel.markSelectedDayFree()
         advanceUntilIdle()
 
         assertEquals(
@@ -712,7 +714,7 @@ class ScheduleViewModelTest {
     }
 
     @Test
-    fun listDayMenuActionsUseTheSelectedListDayNotTheCalendarDay() = runTest(mainDispatcher) {
+    fun selectedDayActionsInListUseTheListDayNotTheCalendarDay() = runTest(mainDispatcher) {
         val repository = FakeRepository()
         val viewModel = viewModel(repository)
         val effects = mutableListOf<ScheduleEffect>()
@@ -721,8 +723,8 @@ class ScheduleViewModelTest {
 
         viewModel.selectCalendarDay("2026-10-05")
         viewModel.selectDay("2026-09-23")
-        viewModel.openNewClassForSelectedListDay()
-        viewModel.markSelectedListDayFree()
+        viewModel.openNewClassForSelectedDay()
+        viewModel.markSelectedDayFree()
         advanceUntilIdle()
 
         assertEquals(

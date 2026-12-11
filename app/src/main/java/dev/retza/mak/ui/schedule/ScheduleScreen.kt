@@ -156,8 +156,6 @@ fun ScheduleScreen(
     onShowCancelledChanged: (Boolean) -> Unit,
     onAddOneOff: () -> Unit,
     onMarkFree: () -> Unit,
-    onListDayAddOneOff: () -> Unit,
-    onListDayMarkFree: () -> Unit,
     onOpenClass: (String) -> Unit,
     onSaveWeekCorrection: (WeekType, WeekOverrideScope) -> Unit,
     onClearWeekCorrection: (WeekOverrideScope) -> Unit,
@@ -196,8 +194,8 @@ fun ScheduleScreen(
                 onDaySelected = onDaySelected,
                 onFilterSelected = onFilterSelected,
                 onShowCancelledChanged = onShowCancelledChanged,
-                onAddOneOff = onListDayAddOneOff,
-                onMarkFree = onListDayMarkFree,
+                onAddOneOff = onAddOneOff,
+                onMarkFree = onMarkFree,
                 onOpenClass = onOpenClass,
                 onEditWeek = { showWeekDialog = true }
             )
@@ -456,6 +454,7 @@ private fun DaySelector(
     onMarkFree: () -> Unit
 ) {
     // A long press selects the day first, so the menu always acts on the selected day.
+    // The menu keeps the pressed day's id, so it opens before the new selection reaches the state.
     var menuDayId by rememberSaveable { mutableStateOf<String?>(null) }
     Row(
         modifier = Modifier
