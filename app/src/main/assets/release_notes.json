@@ -2,6 +2,21 @@
   "minorChanges": "Pomniejsze poprawki",
   "releases": [
     {
+      "version": "0.6.0",
+      "date": "2026-12-22",
+      "changes": [
+        "Nowy ekran „Dodaj kilka zajęć”: kierunek i powtarzanie wybierasz raz, a wszystkie zajęcia zapisujesz razem.",
+        "„Wszystkie terminy” w szczegółach terminu pokazuje terminy przedmiotu w całym semestrze i liczbę pozostałych.",
+        "Zajęcia można zmienić od wybranej daty. Wcześniejsze terminy zostają bez zmian.",
+        "Do nowego semestru można przenieść kierunki z poprzedniego.",
+        "Na liście w „Planie” przytrzymaj dzień, aby dodać termin jednorazowy albo oznaczyć dzień jako wolny.",
+        "„Pokaż odwołane” działa teraz także na liście w „Planie”.",
+        "MAK powiadamia o nowej wersji. Anulowaną instalację można ponowić przez 3 minuty bez pobierania pliku od nowa.",
+        "Po zakończeniu kreatora semestru „Plan” nie otwiera już pustego kreatora.",
+        "Jeśli synchronizujesz plan przez konto Google, zaktualizuj MAK na wszystkich telefonach. Po zmianie zajęć od wybranej daty starsza wersja nie odczyta planu i poprosi o aktualizację."
+      ]
+    },
+    {
       "version": "0.5.0",
       "date": "2026-11-12",
       "changes": [
