@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.espresso.Espresso
@@ -539,5 +540,29 @@ class OccurrenceDetailsScreenTest {
         composeTestRule
             .onNode(hasText("Usuń zajęcia") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
             .assertIsNotEnabled()
+    }
+
+    @Test
+    fun allTermsButtonCallsItsCallback() {
+        var opened = 0
+        composeTestRule.setContent {
+            MAKTheme() {
+                OccurrenceDetailsScreen(
+                    state = OccurrenceDetailsUiState(subjectName = "Matematyka", currentDate = "2026-09-21"),
+                    onDeleteBaseClass = {}, onDismissDeleteConfirmation = {},
+                    onOpenOccurrenceEdit = {}, onDismissOccurrenceEdit = {},
+                    onRequestDismissOccurrenceEdit = {}, onConfirmDiscardEdit = {}, onKeepEditing = {},
+                    onSaveOccurrenceChange = {}, onRestoreOccurrence = {}, onRequestRestore = {}, onDismissRestore = {}, onConfirmCancelChanged = {}, onDismissCancelChanged = {},
+                    onOccurrenceNoteDraftChanged = {}, onSharedNoteDraftChanged = {},
+                    onTargetDateDraftChanged = {}, onStartTimeDraftChanged = {},
+                    onEndTimeDraftChanged = {}, onRoomDraftChanged = {},
+                    onSaveSharedNote = {}, onSaveOccurrenceNote = {},
+                    onOpenSubjectTerms = { opened++ }
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Wszystkie terminy").performScrollTo().performClick()
+        composeTestRule.runOnIdle { assertEquals(1, opened) }
     }
 }

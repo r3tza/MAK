@@ -7,7 +7,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.hasClickAction
@@ -91,6 +96,18 @@ class SetupWizardTest {
     }
 
     @Test
+    fun activeSemesterOffersAddingSeveralClassesAt320Dp() {
+        var clicks = 0
+        showWizard(
+            SetupWizardUiState(step = SetupStep.Classes, semesterPrograms = listOf(program(1, "Informatyka"))),
+            onAddSeveralClasses = { clicks += 1 }
+        )
+
+        composeTestRule.onNodeWithText("Dodaj kilka zajęć").assertIsDisplayed().performClick()
+        assertEquals(1, clicks)
+    }
+
+    @Test
     fun anotherProgramStepOffersWeekChoiceAt320Dp() {
         var mode: SetupCalendarMode? = null
         showWizard(
@@ -108,6 +125,56 @@ class SetupWizardTest {
         composeTestRule.onNodeWithText("Wspólne z pierwszym kierunkiem").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithText("Osobne dla tego kierunku").performScrollTo().performClick()
         assertEquals(SetupCalendarMode.Separate, mode)
+    }
+
+    private val courseStepWithPreviousSemester = SetupWizardUiState(
+        step = SetupStep.Course,
+        previousSemester = PreviousSemesterUi(
+            id = 1,
+            name = "Zimowy",
+            programs = listOf(
+                PreviousSemesterProgramUi(program(1, "Informatyka"), hasSeparateCalendar = false),
+                PreviousSemesterProgramUi(program(2, "Fizyka"), hasSeparateCalendar = true)
+            )
+        )
+    )
+
+    @Test
+    fun courseStepOpensPreviousProgramsAt320Dp() {
+        var opens = 0
+        showWizard(courseStepWithPreviousSemester, onOpenPreviousPrograms = { opens += 1 })
+
+        composeTestRule.onNodeWithText("Użyj kierunków z poprzedniego semestru").assertIsDisplayed().performClick()
+        assertEquals(1, opens)
+    }
+
+    @Test
+    fun previousProgramsDialogShowsCheckedRowsAndCountAt320Dp() {
+        val toggled = mutableListOf<Long>()
+        var adds = 0
+        showWizard(
+            courseStepWithPreviousSemester.copy(checkedPreviousProgramIds = setOf(1, 2)),
+            onTogglePreviousProgram = { toggled += it },
+            onAddPreviousPrograms = { adds += 1 }
+        )
+
+        composeTestRule.onNodeWithText("Kierunki z semestru „Zimowy”").assertIsDisplayed()
+        composeTestRule.onNode(isToggleable() and hasText("Informatyka")).assertIsOn()
+        composeTestRule.onNode(isToggleable() and hasText("Fizyka") and hasText("Osobne tygodnie A/B"))
+            .assertIsOn()
+            .assertHeightIsAtLeast(48.dp)
+            .performClick()
+        composeTestRule.onNodeWithText("Dodaj 2").performScrollTo().performClick()
+        assertEquals(listOf(2L), toggled)
+        assertEquals(1, adds)
+    }
+
+    @Test
+    fun previousProgramsDialogBlocksAddingWithNothingCheckedAt320Dp() {
+        showWizard(courseStepWithPreviousSemester.copy(checkedPreviousProgramIds = emptySet()))
+
+        composeTestRule.onNode(isToggleable() and hasText("Informatyka")).assertIsOff()
+        composeTestRule.onNode(hasText("Dodaj") and hasClickAction()).assertIsNotEnabled()
     }
 
     @Test
@@ -197,7 +264,11 @@ class SetupWizardTest {
         onCalendarModeChanged: (SetupCalendarMode) -> Unit = {},
         onBack: () -> Unit = {},
         onReturnToSettings: () -> Unit = {},
-        showReturnToSettings: Boolean = false
+        showReturnToSettings: Boolean = false,
+        onOpenPreviousPrograms: () -> Unit = {},
+        onTogglePreviousProgram: (Long) -> Unit = {},
+        onAddPreviousPrograms: () -> Unit = {},
+        onAddSeveralClasses: () -> Unit = {}
     ) {
         composeTestRule.setContent {
             MAKTheme() {
@@ -220,7 +291,11 @@ class SetupWizardTest {
                         onReturnToSettings = onReturnToSettings,
                         showReturnToSettings = showReturnToSettings,
                         onAddAnotherProgram = onAddAnotherProgram,
-                        onCalendarModeChanged = onCalendarModeChanged
+                        onCalendarModeChanged = onCalendarModeChanged,
+                        onOpenPreviousPrograms = onOpenPreviousPrograms,
+                        onTogglePreviousProgram = onTogglePreviousProgram,
+                        onAddPreviousPrograms = onAddPreviousPrograms,
+                        onAddSeveralClasses = onAddSeveralClasses
                     )
                 }
             }

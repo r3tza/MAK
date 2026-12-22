@@ -13,19 +13,13 @@ import dev.retza.mak.domain.classPeriodIncludes
 import dev.retza.mak.domain.hasBaseOccurrenceInPeriod
 import dev.retza.mak.domain.hasBaseOccurrenceOn
 import dev.retza.mak.domain.hiddenByClassEdit
-import dev.retza.mak.domain.ClassForm
-import dev.retza.mak.domain.ClassValidationError
-import dev.retza.mak.domain.ClassValidator
-import dev.retza.mak.domain.dateInCalendar
 import dev.retza.mak.domain.Recurrence
 import dev.retza.mak.sync.PlanEditTracker
 import dev.retza.mak.data.ActivePlanSource
-import dev.retza.mak.ui.FormErrorTexts
 import dev.retza.mak.ui.PlanEditSession
 import dev.retza.mak.ui.calendarForAssignment
 import dev.retza.mak.ui.programForAssignment
 import dev.retza.mak.domain.toLocalDateOrNull
-import dev.retza.mak.domain.toLocalTimeOrNull
 import dev.retza.mak.ui.dayNames
 import dev.retza.mak.ui.components.FieldErrorUi
 import dev.retza.mak.ui.feedback.FeedbackSink
@@ -295,68 +289,26 @@ class ClassEditViewModel(
         val startsOn = fromDate ?: before?.startsOn
         val endsBefore = before?.endsBefore
         val editor = state.value
-        val start = editor.startTime.toLocalTimeOrNull()
-        val end = editor.endTime.toLocalTimeOrNull()
         val recurrence = editor.recurrence
-        val date = editor.occurrenceDate.toLocalDateOrNull()
-        // A one-off class takes its weekday from its date; the form hides the day field then.
-        val dayOfWeek = if (recurrence == Recurrence.ONCE) {
-            date?.dayOfWeek
-        } else {
-            dayNames.entries.firstOrNull { it.value == editor.dayLabel }?.key
-        }
-        val assignmentId = editor.semesterProgramId
-        val assignment = assignmentId?.let { id ->
-            data.semesterPrograms.firstOrNull { it.id == id }
-        }
+        val assignment = data.semesterPrograms.firstOrNull { it.id == editor.semesterProgramId }
         val calendar = data.calendarForAssignment(assignment?.id)
-        val validation = ClassValidator.validate(
-            ClassForm(
-                name = editor.name,
-                semesterProgramId = assignmentId,
-                startTime = start,
-                endTime = end,
-                recurrence = recurrence,
-                date = date
-            )
+        val input = ClassFormInput(
+            name = editor.name,
+            semesterProgramId = editor.semesterProgramId,
+            type = editor.type,
+            recurrence = recurrence,
+            dayLabel = editor.dayLabel,
+            date = editor.occurrenceDate,
+            startTime = editor.startTime,
+            endTime = editor.endTime
         )
-        val errors = buildMap {
-            if (ClassValidationError.NAME_REQUIRED in validation.errors) {
-                put(ClassEditField.Name, FieldErrorUi("Podaj nazwę przedmiotu."))
-            }
-            if (ClassValidationError.PROGRAM_REQUIRED in validation.errors) {
-                put(ClassEditField.Course, FieldErrorUi(FormErrorTexts.ProgramRequired))
-            }
-            if (ClassValidationError.START_TIME_REQUIRED in validation.errors) {
-                put(ClassEditField.StartTime, FieldErrorUi("Podaj godzinę rozpoczęcia."))
-            }
-            if (ClassValidationError.END_TIME_REQUIRED in validation.errors) {
-                put(ClassEditField.EndTime, FieldErrorUi("Podaj godzinę zakończenia."))
-            }
-            if (
-                ClassValidationError.END_NOT_AFTER_START in validation.errors ||
-                ClassValidationError.CROSSES_MIDNIGHT in validation.errors
-            ) {
-                put(ClassEditField.EndTime, FieldErrorUi(FormErrorTexts.EndNotAfterStart))
-            }
-            if (ClassValidationError.DATE_REQUIRED in validation.errors) {
-                put(ClassEditField.Date, FieldErrorUi("Podaj datę zajęć jednorazowych."))
-            }
-            if (recurrence == Recurrence.ONCE && date != null) {
-                if (!dateInCalendar(date, calendar)) {
-                    put(ClassEditField.Date, FieldErrorUi(FormErrorTexts.DateOutsideCalendar))
-                } else if (!classPeriodIncludes(date, startsOn, endsBefore)) {
-                    put(ClassEditField.Date, FieldErrorUi("Data musi należeć do okresu edytowanej serii."))
-                }
-            }
-            if (recurrence != Recurrence.ONCE && dayOfWeek == null) {
-                put(ClassEditField.Day, FieldErrorUi("Wybierz dzień tygodnia."))
-            }
-            if (editor.type.isBlank()) {
-                put(ClassEditField.Type, FieldErrorUi("Wybierz typ zajęć."))
-            } else if (editor.type in oneOffClassTypes && recurrence != Recurrence.ONCE) {
-                put(ClassEditField.Type, FieldErrorUi("${editor.type} może być tylko zajęciami jednorazowymi."))
-            }
+        val start = input.start
+        val end = input.end
+        val date = input.date
+        val dayOfWeek = input.dayOfWeek
+        val errors = classFormErrors(input, calendar).toMutableMap()
+        if (date != null && ClassEditField.Date !in errors && !classPeriodIncludes(date, startsOn, endsBefore)) {
+            errors[ClassEditField.Date] = FieldErrorUi("Data musi należeć do okresu edytowanej serii.")
         }
         if (errors.isNotEmpty() || assignment == null || start == null || end == null || dayOfWeek == null) {
             state.update { it.copy(errors = errors) }
@@ -377,7 +329,7 @@ class ClassEditViewModel(
             building = editor.building.trim().ifEmpty { null },
             group = editor.group.trim().ifEmpty { null },
             recurrence = recurrence,
-            date = if (recurrence == Recurrence.ONCE) date else null,
+            date = date,
             classNote = editor.note.trim().ifEmpty { null },
             startsOn = startsOn,
             endsBefore = endsBefore
@@ -462,7 +414,7 @@ private fun ActivePlanData.classEditImpact(before: ClassItem, after: ClassItem, 
         fromDate = fromDate
     )
 
-private fun ActivePlanData.courseOptions(hiddenProgramIds: Set<Long>): List<ClassCourseOptionUi> =
+internal fun ActivePlanData.courseOptions(hiddenProgramIds: Set<Long>): List<ClassCourseOptionUi> =
     semesterPrograms.mapNotNull { assignment ->
         val program = courses.firstOrNull { it.id == assignment.studyProgramId }
             ?: return@mapNotNull null

@@ -77,7 +77,8 @@ fun OccurrenceDetailsScreen(
     onDismissEditScope: () -> Unit = {},
     onEditSingleOccurrence: () -> Unit = {},
     onEditFromSelectedDate: () -> Unit = {},
-    onEditSeries: () -> Unit = {}
+    onEditSeries: () -> Unit = {},
+    onOpenSubjectTerms: () -> Unit = {}
 ) {
     if (state.notFound) {
         MakScreenContent(modifier = modifier.fillMaxSize()) {
@@ -101,6 +102,11 @@ fun OccurrenceDetailsScreen(
                 )
             }
             Facts(state)
+            MakSecondaryAction(
+                text = "Wszystkie terminy",
+                onClick = onOpenSubjectTerms,
+                modifier = Modifier.padding(bottom = MakSpacing.lg)
+            )
             NotesBlock(
                 state = state,
                 onOccurrenceNoteDraftChanged = onOccurrenceNoteDraftChanged,

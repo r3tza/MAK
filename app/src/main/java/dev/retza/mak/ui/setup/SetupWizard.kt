@@ -17,8 +17,11 @@ import dev.retza.mak.domain.WeekType
 import dev.retza.mak.domain.toLocalDateOrNull
 import dev.retza.mak.ui.components.FieldError
 import dev.retza.mak.ui.components.MakCourseColorPicker
+import dev.retza.mak.ui.components.MakCheckbox
 import dev.retza.mak.ui.components.MakChoiceRow
 import dev.retza.mak.ui.components.MakColorDot
+import dev.retza.mak.ui.components.MakDialog
+import dev.retza.mak.ui.components.MakDialogAction
 import dev.retza.mak.ui.components.MakHelperText
 import dev.retza.mak.ui.components.MakNoteBanner
 import dev.retza.mak.ui.components.MakNoteRole
@@ -54,7 +57,12 @@ fun SetupWizard(
     onReturnToSettings: () -> Unit = {},
     showReturnToSettings: Boolean = false,
     onAddAnotherProgram: () -> Unit = {},
-    onCalendarModeChanged: (SetupCalendarMode) -> Unit = {}
+    onCalendarModeChanged: (SetupCalendarMode) -> Unit = {},
+    onOpenPreviousPrograms: () -> Unit = {},
+    onTogglePreviousProgram: (Long) -> Unit = {},
+    onAddPreviousPrograms: () -> Unit = {},
+    onDismissPreviousPrograms: () -> Unit = {},
+    onAddSeveralClasses: () -> Unit = {}
 ) {
     val (title, subtitle) = when (state.step) {
         SetupStep.Semester -> "Utwórz semestr" to "Krok 1 z 3, najpierw ustaw semestr, potem dodaj kierunek i zajęcia."
@@ -103,6 +111,7 @@ fun SetupWizard(
                 onProgramModeChanged = onProgramModeChanged,
                 onProgramSelected = onProgramSelected,
                 onCalendarModeChanged = onCalendarModeChanged,
+                onOpenPreviousPrograms = onOpenPreviousPrograms,
                 onNext = onNext,
                 onBack = onBack
             )
@@ -111,6 +120,7 @@ fun SetupWizard(
                 ClassesStep(
                     programNames = state.semesterProgramNames,
                     onAddClass = onAddClass,
+                    onAddSeveralClasses = onAddSeveralClasses,
                     onAddAnotherProgram = onAddAnotherProgram,
                     onFinish = onFinish,
                     onBack = onBack
@@ -123,6 +133,51 @@ fun SetupWizard(
                     onAddAnotherProgram = onAddAnotherProgram,
                     onFinish = onReturnToSettings,
                     onBack = onBack
+                )
+            }
+        }
+    }
+    if (state.previousSemester != null && state.checkedPreviousProgramIds != null) {
+        PreviousProgramsDialog(
+            semester = state.previousSemester,
+            checkedIds = state.checkedPreviousProgramIds,
+            isSaving = state.isSaving,
+            onToggle = onTogglePreviousProgram,
+            onAdd = onAddPreviousPrograms,
+            onDismiss = onDismissPreviousPrograms
+        )
+    }
+}
+
+@Composable
+private fun PreviousProgramsDialog(
+    semester: PreviousSemesterUi,
+    checkedIds: Set<Long>,
+    isSaving: Boolean,
+    onToggle: (Long) -> Unit,
+    onAdd: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    MakDialog(
+        title = "Kierunki z semestru „${semester.name}”",
+        onDismiss = { if (!isSaving) onDismiss() },
+        dismissAction = MakDialogAction("Anuluj", onDismiss, enabled = !isSaving),
+        confirmAction = MakDialogAction(
+            text = if (checkedIds.isEmpty()) "Dodaj" else "Dodaj ${checkedIds.size}",
+            onClick = onAdd,
+            enabled = checkedIds.isNotEmpty() && !isSaving
+        )
+    ) {
+        Column {
+            semester.programs.zip(distinctLabels(semester.programs.map { it.program.name })).forEach { (row, label) ->
+                MakCheckbox(
+                    label = label,
+                    checked = row.program.id in checkedIds,
+                    onCheckedChange = { onToggle(row.program.id) },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !isSaving,
+                    supportingText = if (row.hasSeparateCalendar) "Osobne tygodnie A/B" else null,
+                    leading = { MakColorDot(row.program.color) }
                 )
             }
         }
@@ -195,11 +250,19 @@ private fun CourseStep(
     onProgramModeChanged: (SetupProgramMode) -> Unit,
     onProgramSelected: (Long) -> Unit,
     onCalendarModeChanged: (SetupCalendarMode) -> Unit,
+    onOpenPreviousPrograms: () -> Unit,
     onNext: () -> Unit,
     onBack: () -> Unit
 ) {
     val programOptions = state.availableProgramOptions
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (state.offersPreviousPrograms) {
+            MakSecondaryAction(
+                text = "Użyj kierunków z poprzedniego semestru",
+                onClick = onOpenPreviousPrograms,
+                enabled = !state.isSaving
+            )
+        }
         if (programOptions.isNotEmpty() && !state.isProgramChoiceLocked) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -356,6 +419,7 @@ private fun InactiveSemesterClassesStep(
 private fun ClassesStep(
     programNames: List<String>,
     onAddClass: () -> Unit,
+    onAddSeveralClasses: () -> Unit,
     onAddAnotherProgram: () -> Unit,
     onFinish: () -> Unit,
     onBack: () -> Unit
@@ -363,6 +427,7 @@ private fun ClassesStep(
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SemesterProgramsNote(programNames)
         MakPrimaryAction(text = "Dodaj zajęcia", onClick = onAddClass)
+        MakSecondaryAction(text = "Dodaj kilka zajęć", onClick = onAddSeveralClasses)
         MakSecondaryAction(text = "Dodaj kolejny kierunek", onClick = onAddAnotherProgram)
         MakSecondaryAction(text = "Przejdź do Dzisiaj", onClick = onFinish)
         MakTextAction(text = "Wstecz", onClick = onBack)

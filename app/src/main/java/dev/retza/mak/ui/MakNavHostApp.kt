@@ -215,10 +215,16 @@ fun MakApp(
                     onBack = ::navigateBack,
                     topBar = topBarState
                 )
+                classBatchRoute(
+                    navController = navController,
+                    onBack = ::navigateBack,
+                    topBar = topBarState
+                )
                 occurrenceDetailsRoute(
                     navController = navController,
                     topBar = topBarState
                 )
+                subjectTermsRoute(onOpenOccurrence = openOccurrenceById)
                 semesterRoutes(
                     navController = navController
                 )

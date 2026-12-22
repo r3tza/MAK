@@ -143,6 +143,9 @@ interface SemesterProgramDao {
     @Query("SELECT * FROM semester_programs WHERE semester_id = :semesterId ORDER BY id")
     fun observeForSemester(semesterId: Long): Flow<List<SemesterProgramEntity>>
 
+    @Query("SELECT * FROM semester_programs WHERE semester_id = :semesterId ORDER BY id")
+    suspend fun getForSemester(semesterId: Long): List<SemesterProgramEntity>
+
     @Query(
         "SELECT * FROM semester_programs WHERE semester_id = :semesterId " +
             "AND study_program_id = :studyProgramId LIMIT 1"

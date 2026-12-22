@@ -6,7 +6,9 @@ object MakRoutes {
     const val Today = "today"
     const val Schedule = "schedule"
     const val Edit = "edit?classId={classId}&date={date}&fromDate={fromDate}"
+    const val EditMany = "edit-many"
     const val Occurrence = "occurrence/{classId}/{date}"
+    const val SubjectTerms = "subject-terms/{classId}"
     const val SemesterGraph = "semester-graph/{semesterId}"
     const val Semester = "semester/{semesterId}"
     const val SemesterCourses = "semester/{semesterId}/courses"
@@ -36,12 +38,17 @@ fun occurrenceRoute(occurrenceId: String): String {
     return "occurrence/${parts[0]}/${parts.getOrElse(1) { "" }}"
 }
 
+fun subjectTermsRoute(classId: Long): String = "subject-terms/$classId"
+
 fun editRoute(classId: Long, date: String, fromDate: String? = null): String =
     "edit?classId=$classId&date=$date" + (fromDate?.let { "&fromDate=$it" } ?: "")
 
 /** Never navigate to [MakRoutes.Edit] itself: Navigation would pass its placeholders as argument values. */
 fun newClassRoute(date: LocalDate? = null): String =
     date?.let { "edit?date=$it" } ?: "edit"
+
+/** „Dodaj kilka zajęć” belongs to a new class opened without a date (`FEATURES.md`, I-121). */
+internal fun offersSeveralClasses(classId: String?, date: String?): Boolean = classId == null && date == null
 
 fun semesterGraphRoute(id: String): String = "semester-graph/$id"
 
@@ -96,7 +103,9 @@ internal fun addAction(hasLoadedData: Boolean, requiresSetup: Boolean): AddActio
 internal fun titleForRoute(route: String?): String = when (route) {
     MakRoutes.Schedule -> "Plan"
     MakRoutes.Edit -> "Zajęcia"
+    MakRoutes.EditMany -> "Dodaj kilka zajęć"
     MakRoutes.Occurrence -> "Termin"
+    MakRoutes.SubjectTerms -> "Terminy przedmiotu"
     MakRoutes.Semester -> "Semestr"
     MakRoutes.SemesterCourses -> "Kierunki"
     MakRoutes.SemesterCourseAdd -> "Dodaj kierunek"

@@ -1,0 +1,165 @@
+package dev.retza.mak.ui.subject
+
+import androidx.lifecycle.SavedStateHandle
+import dev.retza.mak.data.entity.OccurrenceChangeEntity
+import dev.retza.mak.data.entity.OccurrenceChangeKind
+import dev.retza.mak.domain.ActivePlanProvider
+import dev.retza.mak.ui.CurrentMoment
+import dev.retza.mak.ui.FakeRepository
+import dev.retza.mak.ui.MainDispatcherRule
+import dev.retza.mak.ui.activePlanSource
+import java.time.Clock
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+/** The lecture of [FakeRepository] has eight Monday terms, from 7 September to 26 October 2026. */
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+class SubjectTermsViewModelTest {
+    private val mainDispatcher = UnconfinedTestDispatcher()
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule(mainDispatcher)
+
+    private val repository = FakeRepository()
+
+    @Test
+    fun countsLeaveOutCancelledTermsAndKeepTheOneInProgress() = runTest(mainDispatcher) {
+        cancel(LocalDate.of(2026, 9, 7))
+        cancel(LocalDate.of(2026, 9, 28))
+
+        val viewModel = openedViewModel()
+
+        assertEquals("Pozostałe terminy: 5 z 6", viewModel.state.value.countLabel)
+    }
+
+    @Test
+    fun chosenTypeLimitsTheListAndTheCounts() = runTest(mainDispatcher) {
+        addLaboratory()
+        val viewModel = openedViewModel()
+        assertEquals(listOf("Wykład", "Laboratorium"), viewModel.state.value.typeOptions)
+
+        viewModel.selectType("Laboratorium")
+        advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertTrue(state.terms().all { it.id.startsWith("2:") })
+        assertEquals("Pozostałe terminy: 6 z 9", state.countLabel)
+    }
+
+    @Test
+    fun oneTypeGivesNoTypeOptions() = runTest(mainDispatcher) {
+        assertEquals(emptyList<String>(), openedViewModel().state.value.typeOptions)
+    }
+
+    @Test
+    fun listSurvivesDeletionOfTheClassItWasOpenedFrom() = runTest(mainDispatcher) {
+        addLaboratory()
+        val viewModel = openedViewModel()
+
+        repository.classes.removeAll { it.id == 1L }
+        repository.notifyDataChanged()
+        advanceUntilIdle()
+
+        val terms = viewModel.state.value.terms()
+        assertEquals(9, terms.size)
+        assertTrue(terms.all { it.id.startsWith("2:") })
+    }
+
+    @Test
+    fun listFollowsTheNewNameOfTheSubject() = runTest(mainDispatcher) {
+        val viewModel = openedViewModel()
+
+        val renamed = repository.classes.single().copy(name = "Nowa nazwa")
+        repository.classes.clear()
+        repository.classes += renamed
+        repository.notifyDataChanged()
+        advanceUntilIdle()
+
+        assertEquals("Nowa nazwa", viewModel.state.value.subjectName)
+    }
+
+    @Test
+    fun listOpensAtTheNearestTermThatIsNotCancelled() = runTest(mainDispatcher) {
+        cancel(LocalDate.of(2026, 9, 21))
+
+        val state = openedViewModel().state.value
+
+        assertEquals("1:2026-09-28", (state.items[state.firstShownIndex] as SubjectTermsItem.Term).id)
+    }
+
+    @Test
+    fun listOpensAtTheMonthHeadingOfItsFirstTerm() = runTest(mainDispatcher) {
+        val state = openedViewModel(now = "2026-09-30T08:00:00Z").state.value
+
+        assertEquals(SubjectTermsItem.Month("Październik 2026"), state.items[state.firstShownIndex])
+    }
+
+    @Test
+    fun listOpensAtItsEndWhenEveryTermIsPast() = runTest(mainDispatcher) {
+        val state = openedViewModel(now = "2026-11-10T08:00:00Z").state.value
+
+        assertEquals(state.items.lastIndex, state.firstShownIndex)
+    }
+
+    @Test
+    fun movedTermNamesItsOriginalDate() = runTest(mainDispatcher) {
+        repository.occurrenceChanges += change(LocalDate.of(2026, 9, 28), OccurrenceChangeKind.MODIFIED)
+            .copy(targetDate = LocalDate.of(2026, 9, 30))
+
+        val term = openedViewModel().state.value.terms().single { it.id == "1:2026-09-28" }
+
+        assertEquals("śr., 30 wrz", term.dateLabel)
+        assertEquals("Przeniesione, pierwotnie pon., 28 wrz", term.statusLabel)
+    }
+
+    // By default the lecture of 21 September, 9:00-10:30, is in progress.
+    private fun TestScope.openedViewModel(now: String = "2026-09-21T08:00:00Z"): SubjectTermsViewModel {
+        val viewModel = SubjectTermsViewModel(
+            activePlanSource(repository),
+            CurrentMoment(Clock.fixed(Instant.parse(now), ZoneId.of("Europe/Warsaw"))),
+            ActivePlanProvider(),
+            SavedStateHandle(mapOf("classId" to 1L))
+        )
+        backgroundScope.launch { viewModel.state.collect {} }
+        advanceUntilIdle()
+        return viewModel
+    }
+
+    /** Nine Tuesday terms, from 1 September to 27 October. */
+    private fun addLaboratory() {
+        repository.classes += repository.classes.single()
+            .copy(id = 2L, type = "Laboratorium", dayOfWeek = DayOfWeek.TUESDAY)
+    }
+
+    private fun cancel(date: LocalDate) {
+        repository.occurrenceChanges += change(date, OccurrenceChangeKind.CANCELLED)
+    }
+
+    private fun change(date: LocalDate, kind: OccurrenceChangeKind) = OccurrenceChangeEntity(
+        id = date.toEpochDay(),
+        semesterId = 1L,
+        classId = 1L,
+        originalDate = date,
+        kind = kind,
+        targetDate = null,
+        newStartTime = null,
+        newEndTime = null,
+        newRoom = null,
+        newBuilding = null,
+        newTeacherName = null,
+        newNote = null
+    )
+
+    private fun SubjectTermsUiState.terms() = items.filterIsInstance<SubjectTermsItem.Term>()
+}

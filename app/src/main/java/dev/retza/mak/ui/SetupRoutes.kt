@@ -76,6 +76,11 @@ internal fun NavGraphBuilder.setupRoute(
             showReturnToSettings = settingsState.semesters.isNotEmpty(),
             onAddAnotherProgram = setupViewModel::startAnotherProgram,
             onCalendarModeChanged = setupViewModel::selectCalendarMode,
+            onOpenPreviousPrograms = setupViewModel::openPreviousPrograms,
+            onTogglePreviousProgram = setupViewModel::togglePreviousProgram,
+            onAddPreviousPrograms = setupViewModel::addPreviousPrograms,
+            onDismissPreviousPrograms = setupViewModel::dismissPreviousPrograms,
+            onAddSeveralClasses = setupViewModel::addSeveralClasses,
             modifier = Modifier.fillMaxSize()
         )
     }
@@ -110,6 +115,8 @@ internal fun SetupEffects(
                 }
 
                 SetupEffect.OpenNewClassEditor -> openClassEditor(navController)
+
+                SetupEffect.OpenClassBatch -> openClassBatch(navController)
             }
         }
     }

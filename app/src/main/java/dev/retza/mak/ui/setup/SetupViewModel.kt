@@ -12,7 +12,9 @@ import dev.retza.mak.data.repository.AcademicCalendarRecord
 import dev.retza.mak.data.repository.SemesterRecord
 import dev.retza.mak.data.repository.SemesterRepository
 import dev.retza.mak.data.repository.StudyProgramRecord
+import dev.retza.mak.domain.SemesterStart
 import dev.retza.mak.domain.WeekType
+import dev.retza.mak.domain.previousSemester
 import dev.retza.mak.domain.sharedCalendarOf
 import dev.retza.mak.domain.shouldActivateNewSemester
 import dev.retza.mak.ui.components.FieldErrorUi
@@ -26,6 +28,7 @@ import dev.retza.mak.ui.feedback.launchUiOperation
 import java.time.Clock
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -66,6 +69,18 @@ data class SetupProgramOptionUi(
     val color: String
 )
 
+data class PreviousSemesterProgramUi(
+    val program: SetupProgramOptionUi,
+    val hasSeparateCalendar: Boolean
+)
+
+/** The semester whose programs the course step offers to use again. */
+data class PreviousSemesterUi(
+    val id: Long,
+    val name: String,
+    val programs: List<PreviousSemesterProgramUi>
+)
+
 data class SetupWizardUiState(
     val step: SetupStep = SetupStep.Semester,
     val semesterName: String = "",
@@ -89,8 +104,14 @@ data class SetupWizardUiState(
     val isAddingAnotherProgram: Boolean = false,
     val calendarMode: SetupCalendarMode = SetupCalendarMode.Shared,
     // Programs saved in this wizard session, in the order they were added.
-    val semesterPrograms: List<SetupProgramOptionUi> = emptyList()
+    val semesterPrograms: List<SetupProgramOptionUi> = emptyList(),
+    val previousSemester: PreviousSemesterUi? = null,
+    // Programs checked in the dialog of the previous semester; null while the dialog is closed.
+    val checkedPreviousProgramIds: Set<Long>? = null
 ) {
+    val offersPreviousPrograms: Boolean
+        get() = previousSemester != null && !isProgramChoiceLocked && !isAddingAnotherProgram
+
     val semesterProgramNames: List<String>
         get() = semesterPrograms.map { it.name }
 
@@ -107,6 +128,7 @@ sealed interface SetupEffect {
     data object FinishToToday : SetupEffect
     data object ReturnToSettings : SetupEffect
     data object OpenNewClassEditor : SetupEffect
+    data object OpenClassBatch : SetupEffect
 }
 
 data class SetupSemesterResume(
@@ -153,6 +175,8 @@ class SetupViewModel(
     // The first program's draft, restored when the further program form closes.
     private var firstProgramDraft: SetupWizardUiState? = null
 
+    private var previousSemesterLookup: Job? = null
+
     init {
         viewModelScope.launch {
             try {
@@ -193,6 +217,7 @@ class SetupViewModel(
 
     private fun start(resume: SetupSemesterResume?, programOptions: List<SetupProgramOptionUi>) {
         firstProgramDraft = null
+        previousSemesterLookup?.cancel()
         if (resume == null) {
             semesterId = null
             courseId = null
@@ -209,7 +234,69 @@ class SetupViewModel(
                 endDate = resume.endDate,
                 firstWeek = resume.firstWeek
             ).withProgramOptions(programOptions)
+            lookUpPreviousSemester()
         }
+    }
+
+    /** Refreshes the offer for the current start date; a newer lookup cancels the older one. */
+    private fun lookUpPreviousSemester() {
+        previousSemesterLookup?.cancel()
+        state.update { it.copy(previousSemester = null) }
+        val start = state.value.startDate.toLocalDateOrNull() ?: return
+        previousSemesterLookup = viewModelScope.launch {
+            val previous = try {
+                findPreviousSemester(start)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // Without the offer the course step still adds a program by hand.
+                null
+            }
+            state.update { it.copy(previousSemester = previous) }
+        }
+    }
+
+    private suspend fun findPreviousSemester(start: LocalDate): PreviousSemesterUi? {
+        val calendars = semesterRepository.observeSharedCalendars().first()
+        val assignments = calendars.keys.associateWith { semesterRepository.observeSemesterPrograms(it).first() }
+        val id = previousSemester(
+            semesters = calendars.map { (semester, calendar) ->
+                SemesterStart(semester, calendar.startDate, hasPrograms = assignments.getValue(semester).isNotEmpty())
+            },
+            configuredId = semesterId,
+            start = start
+        ) ?: return null
+        val semester = semesterRepository.observeSemesters().first().firstOrNull { it.id == id } ?: return null
+        val programs = semesterRepository.observeStudyPrograms().first().associateBy { it.id }
+        return PreviousSemesterUi(
+            id = id,
+            name = semester.name,
+            programs = assignments.getValue(id).map { assignment ->
+                val program = programs.getValue(assignment.studyProgramId)
+                PreviousSemesterProgramUi(
+                    program = SetupProgramOptionUi(program.id, program.name, program.color),
+                    hasSeparateCalendar = assignment.academicCalendarId != calendars.getValue(id).id
+                )
+            }
+        )
+    }
+
+    fun openPreviousPrograms() = state.update { current ->
+        if (!current.offersPreviousPrograms || current.isSaving) return@update current
+        current.copy(
+            checkedPreviousProgramIds = current.previousSemester?.programs?.map { it.program.id }?.toSet(),
+            errors = emptyMap()
+        )
+    }
+
+    fun togglePreviousProgram(id: Long) = state.update { current ->
+        val checked = current.checkedPreviousProgramIds
+        if (checked == null || current.isSaving) return@update current
+        current.copy(checkedPreviousProgramIds = if (id in checked) checked - id else checked + id)
+    }
+
+    fun dismissPreviousPrograms() = state.update {
+        if (it.isSaving) it else it.copy(checkedPreviousProgramIds = null)
     }
 
     suspend fun startFromRoom(resumeExisting: Boolean) {
@@ -362,6 +449,10 @@ class SetupViewModel(
         effectsChannel.trySend(SetupEffect.OpenNewClassEditor)
     }
 
+    fun addSeveralClasses() {
+        effectsChannel.trySend(SetupEffect.OpenClassBatch)
+    }
+
     // The class form always saves into the active semester, so an inactive one is activated first.
     fun activateAndAddClass() {
         val id = semesterId ?: return
@@ -406,6 +497,86 @@ class SetupViewModel(
             return
         }
         state.update { it.copy(step = SetupStep.Course, errors = emptyMap()) }
+        if (!current.isProgramChoiceLocked) lookUpPreviousSemester()
+    }
+
+    /** The semester and calendar typed in the wizard; `isActive` of a new semester says whether to activate it. */
+    private suspend fun setupRecords(
+        current: SetupWizardUiState,
+        start: LocalDate,
+        end: LocalDate
+    ): Pair<SemesterRecord, AcademicCalendarRecord> {
+        val existingSemester = semesterId
+        val activate = existingSemester == null && shouldActivateNewSemester(
+            today = LocalDate.now(clock),
+            calendarStart = start,
+            calendarEnd = end,
+            hasActiveSemester = semesterRepository.observeActiveSemester().first() != null
+        )
+        val semester = SemesterRecord(
+            id = existingSemester ?: 0L,
+            name = current.semesterName.trim(),
+            isActive = activate
+        )
+        val calendar = AcademicCalendarRecord(
+            id = calendarId ?: 0L,
+            semesterId = existingSemester ?: 0L,
+            startDate = start,
+            endDate = end,
+            firstWeekType = current.firstWeek
+        )
+        return semester to calendar
+    }
+
+    /** Saves the semester with the programs checked in the dialog of the previous semester. */
+    fun addPreviousPrograms() {
+        val current = state.value
+        if (current.isSaving) return
+        val previous = current.previousSemester ?: return
+        val checked = current.checkedPreviousProgramIds ?: return
+        val programs = previous.programs.map { it.program }.filter { it.id in checked }
+        if (programs.isEmpty()) return
+        val start = current.startDate.toLocalDateOrNull() ?: return
+        val end = current.endDate.toLocalDateOrNull() ?: return
+        val isNewSemester = semesterId == null
+        state.update { it.copy(isSaving = true, errors = emptyMap()) }
+        viewModelScope.launchUiOperation(
+            feedbackSink = feedbackSink,
+            errorMessage = "Nie udało się dodać kierunków.",
+            onFinish = { state.update { it.copy(isSaving = false) } }
+        ) {
+            val (semester, calendar) = setupRecords(current, start, end)
+            val result = semesterRepository.saveSetupFromSemester(
+                semester = semester,
+                calendar = calendar,
+                sourceSemesterId = previous.id,
+                studyProgramIds = programs.map { it.id },
+                activate = semester.isActive
+            )
+            semesterId = result.semesterId
+            courseId = result.mainCalendarProgramId
+            calendarId = result.academicCalendarId
+            state.update {
+                it.copy(
+                    step = SetupStep.Classes,
+                    checkedPreviousProgramIds = null,
+                    programMode = SetupProgramMode.Existing,
+                    selectedProgramId = result.mainCalendarProgramId,
+                    isProgramChoiceLocked = true,
+                    isSemesterActive = result.semesterIsActive,
+                    // saveConfiguration replaces the first program, so it must use the main calendar.
+                    semesterPrograms = programs.sortedByDescending { program ->
+                        program.id == result.mainCalendarProgramId
+                    }
+                )
+            }
+            val message = when {
+                isNewSemester -> createdSemesterMessage(programs.size, result.semesterIsActive)
+                programs.size == 1 -> "Dodano kierunek"
+                else -> "Dodano kierunki"
+            }
+            feedbackSink.publish(UiFeedback(message, UiFeedbackKind.Success))
+        }
     }
 
     private fun saveConfiguration() {
@@ -414,36 +585,19 @@ class SetupViewModel(
         val start = current.startDate.toLocalDateOrNull() ?: return
         val end = current.endDate.toLocalDateOrNull() ?: return
         val program = programRecordFor(current, id = courseId ?: 0L) ?: return
-        val existingSemester = semesterId
-        val existingCalendar = calendarId
-        val isUpdate = existingSemester != null
+        val isUpdate = semesterId != null
         state.update { it.copy(isSaving = true, errors = emptyMap()) }
         viewModelScope.launchUiOperation(
             feedbackSink = feedbackSink,
             errorMessage = "Nie udało się zapisać konfiguracji.",
             onFinish = { state.update { it.copy(isSaving = false) } }
         ) {
-            val activate = existingSemester == null && shouldActivateNewSemester(
-                today = LocalDate.now(clock),
-                calendarStart = start,
-                calendarEnd = end,
-                hasActiveSemester = semesterRepository.observeActiveSemester().first() != null
-            )
+            val (semester, calendar) = setupRecords(current, start, end)
             val ids = semesterRepository.saveSetupConfiguration(
-                SemesterRecord(
-                    id = existingSemester ?: 0L,
-                    name = current.semesterName.trim(),
-                    isActive = activate
-                ),
+                semester,
                 program,
-                AcademicCalendarRecord(
-                    id = existingCalendar ?: 0L,
-                    semesterId = existingSemester ?: 0L,
-                    startDate = start,
-                    endDate = end,
-                    firstWeekType = current.firstWeek
-                ),
-                activate = activate
+                calendar,
+                activate = semester.isActive
             )
             semesterId = ids.semesterId
             courseId = ids.studyProgramId
@@ -458,14 +612,19 @@ class SetupViewModel(
                         it.semesterPrograms.drop(1)
                 )
             }
-            val message = when {
-                isUpdate -> "Zaktualizowano konfigurację"
-                ids.semesterIsActive -> "Utworzono semestr i kierunek"
-                else -> "Utworzono semestr i kierunek. Aktywny semestr się nie zmienił."
+            val message = if (isUpdate) {
+                "Zaktualizowano konfigurację"
+            } else {
+                createdSemesterMessage(programCount = 1, ids.semesterIsActive)
             }
             feedbackSink.publish(UiFeedback(message, UiFeedbackKind.Success))
         }
     }
+}
+
+private fun createdSemesterMessage(programCount: Int, semesterIsActive: Boolean): String {
+    val created = if (programCount == 1) "Utworzono semestr i kierunek" else "Utworzono semestr i kierunki"
+    return if (semesterIsActive) created else "$created. Aktywny semestr się nie zmienił."
 }
 
 private fun SetupWizardUiState.withProgramOptions(options: List<SetupProgramOptionUi>): SetupWizardUiState {

@@ -16,6 +16,9 @@ interface ScheduleRepository {
 
     suspend fun saveClass(record: ClassRecord): Long
 
+    /** Adds all [records] or, when one of them is invalid, none. */
+    suspend fun saveNewClasses(records: List<ClassRecord>)
+
     suspend fun editClassFrom(record: ClassRecord, fromDate: LocalDate): Long
 
     suspend fun deleteClass(id: Long)
@@ -55,6 +58,18 @@ class RoomScheduleRepository(
         validateClass(edited)
         classes.update(edited)
         edited.id
+    }
+
+    override suspend fun saveNewClasses(records: List<ClassRecord>) {
+        require(records.isNotEmpty()) { "At least one class is required" }
+        require(records.all { it.id == 0L }) { "New classes cannot have an id" }
+        database.withTransaction {
+            records.forEach { record ->
+                val entity = record.toEntity()
+                validateClass(entity)
+                classes.insert(entity)
+            }
+        }
     }
 
     override suspend fun editClassFrom(record: ClassRecord, fromDate: LocalDate): Long = database.withTransaction {

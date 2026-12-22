@@ -268,6 +268,44 @@ class ClassEditScreenTest {
         assertEquals(1, cancelled)
     }
 
+    @Test
+    fun severalClassesEntryIsAbsentInEditMode() {
+        var opened = 0
+        var title by mutableStateOf("Dodaj zajęcia")
+        composeTestRule.setContent {
+            MAKTheme() {
+                ClassEditScreen(
+                    state = ClassEditUiState(title = title),
+                    onNameChanged = {},
+                    onCourseChanged = {},
+                    onTypeChanged = {},
+                    onDayChanged = {},
+                    onStartTimeChanged = {},
+                    onEndTimeChanged = {},
+                    onRecurrenceChanged = {},
+                    onOccurrenceDateChanged = {},
+                    onRoomChanged = {},
+                    onBuildingChanged = {},
+                    onGroupChanged = {},
+                    onTeacherChanged = {},
+                    onNoteChanged = {},
+                    onSave = {},
+                    onConfirmHiddenData = {},
+                    onDismissHiddenData = {},
+                    onCancel = {},
+                    onConfirmDiscard = {},
+                    onDismissDiscard = {},
+                    onAddSeveral = { opened += 1 }.takeIf { title == "Dodaj zajęcia" }
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Dodaj kilka zajęć").performClick()
+        assertEquals(1, opened)
+        title = "Edytuj zajęcia"
+        composeTestRule.onNodeWithText("Dodaj kilka zajęć").assertDoesNotExist()
+    }
+
     private fun dialogButton(text: String) = hasText(text) and hasAnyAncestor(
         SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Część danych przestanie być widoczna")
     )

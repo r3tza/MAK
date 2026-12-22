@@ -1,6 +1,7 @@
 package dev.retza.mak.ui.setup
 
 import androidx.lifecycle.SavedStateHandle
+import dev.retza.mak.data.entity.StudyProgramEntity
 import dev.retza.mak.domain.WeekType
 import dev.retza.mak.ui.FakeRepository
 import dev.retza.mak.ui.FakeSemesterRepository
@@ -20,6 +21,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -557,6 +559,203 @@ class SetupViewModelTest {
         viewModel.startAnotherProgram()
 
         assertTrue(viewModel.setup.value.availableProgramOptions.none { it.id == existing.id })
+    }
+
+    /** In the first semester "Informatyka" and "Fizyka" share a calendar and "Chemia" has its own. */
+    private suspend fun repositoryWithPreviousPrograms(): FakeRepository {
+        val repository = FakeRepository()
+        val shared = repository.calendar.id
+        repository.addSeparatedSemesterProgram(1L, StudyProgramEntity(name = "Chemia", color = "#AA3355"), shared)
+        repository.saveStudyProgramAssignment(1L, StudyProgramEntity(name = "Fizyka", color = "#3355AA"), shared)
+        repository.events.clear()
+        return repository
+    }
+
+    private fun programId(repository: FakeRepository, name: String) =
+        repository.studyPrograms.single { it.name == name }.id
+
+    private fun kotlinx.coroutines.test.TestScope.atCourseStepOfNextSemester(
+        repository: FakeRepository,
+        sink: FeedbackSink = FeedbackController()
+    ): SetupViewModel {
+        val viewModel = viewModel(repository, sink)
+        viewModel.update { it.copy(semesterName = "Letni", startDate = "2027-01-10", endDate = "2027-06-30") }
+        viewModel.next()
+        advanceUntilIdle()
+        return viewModel
+    }
+
+    @Test
+    fun previousProgramsDialogOpensWithEverythingChecked() = runTest(mainDispatcher) {
+        val repository = repositoryWithPreviousPrograms()
+        val viewModel = atCourseStepOfNextSemester(repository)
+
+        viewModel.openPreviousPrograms()
+
+        val state = viewModel.setup.value
+        assertEquals("Semestr", state.previousSemester?.name)
+        assertEquals(repository.studyPrograms.map { it.id }.toSet(), state.checkedPreviousProgramIds)
+        assertEquals(
+            listOf("Chemia"),
+            state.previousSemester?.programs?.filter { it.hasSeparateCalendar }?.map { it.program.name }
+        )
+    }
+
+    @Test
+    fun uncheckedPreviousProgramIsNotSaved() = runTest(mainDispatcher) {
+        val repository = repositoryWithPreviousPrograms()
+        val viewModel = atCourseStepOfNextSemester(repository)
+        viewModel.openPreviousPrograms()
+
+        viewModel.togglePreviousProgram(programId(repository, "Fizyka"))
+        viewModel.addPreviousPrograms()
+        advanceUntilIdle()
+
+        assertEquals(
+            setOf(programId(repository, "Informatyka"), programId(repository, "Chemia")),
+            repository.semesterPrograms.filter { it.semesterId >= 100L }.map { it.studyProgramId }.toSet()
+        )
+    }
+
+    @Test
+    fun addedPreviousProgramsMoveToClassesWithLockedChoice() = runTest(mainDispatcher) {
+        val repository = repositoryWithPreviousPrograms()
+        val sink = RecordingFeedbackSink()
+        val viewModel = atCourseStepOfNextSemester(repository, sink)
+        viewModel.openPreviousPrograms()
+
+        viewModel.addPreviousPrograms()
+        advanceUntilIdle()
+
+        val state = viewModel.setup.value
+        assertEquals(SetupStep.Classes, state.step)
+        assertEquals(listOf("Informatyka", "Chemia", "Fizyka"), state.semesterProgramNames)
+        assertTrue(state.isProgramChoiceLocked)
+        assertNull(state.checkedPreviousProgramIds)
+        assertFalse(state.isSaving)
+        assertEquals(
+            listOf("Utworzono semestr i kierunki. Aktywny semestr się nie zmienił."),
+            sink.published.map { it.message }
+        )
+    }
+
+    @Test
+    fun programWithMainCalendarComesFirstAfterAddingPreviousPrograms() = runTest(mainDispatcher) {
+        val repository = FakeRepository()
+        repository.saveStudyProgramAssignment(
+            1L, StudyProgramEntity(name = "Fizyka", color = "#3355AA"), repository.calendar.id
+        )
+        repository.separateSemesterProgramCalendar(assignmentId = 1L)
+        val viewModel = atCourseStepOfNextSemester(repository)
+        viewModel.openPreviousPrograms()
+
+        viewModel.addPreviousPrograms()
+        advanceUntilIdle()
+
+        assertEquals(listOf("Fizyka", "Informatyka"), viewModel.setup.value.semesterProgramNames)
+        assertEquals(programId(repository, "Fizyka"), viewModel.setup.value.selectedProgramId)
+    }
+
+    @Test
+    fun savingTheCourseStepAgainUpdatesTheSemesterCreatedFromPreviousPrograms() = runTest(mainDispatcher) {
+        val repository = repositoryWithPreviousPrograms()
+        val viewModel = atCourseStepOfNextSemester(repository)
+        viewModel.openPreviousPrograms()
+        viewModel.addPreviousPrograms()
+        advanceUntilIdle()
+        val assignments = repository.semesterPrograms
+
+        viewModel.back()
+        viewModel.next()
+        advanceUntilIdle()
+
+        assertEquals(assignments.last().semesterId, repository.lastSetupSemester?.id)
+        assertEquals(assignments, repository.semesterPrograms)
+        assertEquals(listOf("Informatyka", "Chemia", "Fizyka"), viewModel.setup.value.semesterProgramNames)
+    }
+
+    @Test
+    fun resumedSemesterGetsPreviousProgramsWithoutANewSemester() = runTest(mainDispatcher) {
+        val repository = FakeRepository()
+        repository.setActiveSemester(repository.secondSemester.id)
+        val sink = RecordingFeedbackSink()
+        val viewModel = viewModel(repository, sink, savedState = SavedStateHandle(mapOf("resume" to true)))
+        viewModel.openOnce()
+        advanceUntilIdle()
+        viewModel.openPreviousPrograms()
+
+        viewModel.addPreviousPrograms()
+        advanceUntilIdle()
+
+        assertEquals(repository.secondSemester.id, repository.semesterPrograms.last().semesterId)
+        assertEquals(listOf("Dodano kierunek"), sink.published.map { it.message })
+    }
+
+    @Test
+    fun failedSaveKeepsPreviousProgramsDialogAndSelection() = runTest(mainDispatcher) {
+        val repository = repositoryWithPreviousPrograms()
+        val sink = RecordingFeedbackSink()
+        val viewModel = atCourseStepOfNextSemester(repository, sink)
+        viewModel.openPreviousPrograms()
+        viewModel.togglePreviousProgram(programId(repository, "Fizyka"))
+        val checked = viewModel.setup.value.checkedPreviousProgramIds
+        repository.failSaves = true
+
+        viewModel.addPreviousPrograms()
+        advanceUntilIdle()
+
+        val state = viewModel.setup.value
+        assertEquals(SetupStep.Course, state.step)
+        assertEquals(checked, state.checkedPreviousProgramIds)
+        assertFalse(state.isSaving)
+        assertEquals(listOf("Nie udało się dodać kierunków."), sink.published.map { it.message })
+    }
+
+    @Test
+    fun doubleTapAddsPreviousProgramsOnce() = runTest(mainDispatcher) {
+        val repository = repositoryWithPreviousPrograms()
+        val viewModel = atCourseStepOfNextSemester(repository)
+        viewModel.openPreviousPrograms()
+        val gate = CompletableDeferred<Unit>()
+        repository.saveGate = gate
+
+        viewModel.addPreviousPrograms()
+        viewModel.addPreviousPrograms()
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(listOf("saveSetupFromSemester"), repository.events)
+    }
+
+    @Test
+    fun changingTheStartDateRecomputesThePreviousSemester() = runTest(mainDispatcher) {
+        val repository = repositoryWithPreviousPrograms()
+        val viewModel = atCourseStepOfNextSemester(repository)
+        assertTrue(viewModel.setup.value.offersPreviousPrograms)
+
+        viewModel.back()
+        viewModel.update { it.copy(startDate = "2026-08-01") }
+        viewModel.next()
+        advanceUntilIdle()
+
+        assertFalse(viewModel.setup.value.offersPreviousPrograms)
+    }
+
+    @Test
+    fun lateLookupDoesNotRestoreAnOutdatedOffer() = runTest(mainDispatcher) {
+        val repository = repositoryWithPreviousPrograms()
+        val gate = CompletableDeferred<Unit>()
+        repository.semesterProgramsGate = gate
+        val viewModel = atCourseStepOfNextSemester(repository)
+
+        viewModel.back()
+        viewModel.update { it.copy(startDate = "2026-08-01") }
+        repository.semesterProgramsGate = null
+        viewModel.next()
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertNull(viewModel.setup.value.previousSemester)
     }
 }
 

@@ -2,6 +2,7 @@ package dev.retza.mak.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -10,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
@@ -17,7 +19,11 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import java.time.LocalDate
+import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
+import dev.retza.mak.ui.edit.ClassBatchEffect
+import dev.retza.mak.ui.edit.ClassBatchScreen
+import dev.retza.mak.ui.edit.ClassBatchViewModel
 import dev.retza.mak.ui.edit.ClassEditEffect
 import dev.retza.mak.ui.edit.ClassEditOpenState
 import dev.retza.mak.ui.edit.ClassEditScreen
@@ -26,6 +32,8 @@ import dev.retza.mak.ui.components.OccurrenceStatusUi
 import dev.retza.mak.ui.occurrence.OccurrenceDetailsScreen
 import dev.retza.mak.ui.occurrence.OccurrenceEffect
 import dev.retza.mak.ui.occurrence.OccurrenceViewModel
+import dev.retza.mak.ui.subject.SubjectTermsScreen
+import dev.retza.mak.ui.subject.SubjectTermsViewModel
 
 internal fun openOccurrence(navController: NavController, occurrenceId: String) {
     navController.navigate(occurrenceRoute(occurrenceId))
@@ -60,7 +68,7 @@ internal fun NavGraphBuilder.classEditRoute(
                 defaultValue = null
             }
         )
-    ) { _ ->
+    ) { entry ->
         val classEditViewModel: ClassEditViewModel = koinViewModel()
         val openState = classEditViewModel.opened.collectAsStateWithLifecycle().value
         LaunchedEffect(Unit) { classEditViewModel.openOnce() }
@@ -72,6 +80,13 @@ internal fun NavGraphBuilder.classEditRoute(
             return@composable
         }
         ClassEditEffects(classEditViewModel, navController)
+        val severalClassesSaved by entry.savedStateHandle.getStateFlow(SEVERAL_CLASSES_SAVED, false)
+            .collectAsStateWithLifecycle()
+        LaunchedEffect(severalClassesSaved) {
+            if (!severalClassesSaved) return@LaunchedEffect
+            entry.savedStateHandle[SEVERAL_CLASSES_SAVED] = false
+            if (!classEditViewModel.hasUnsavedChanges()) classEditViewModel.requestClose()
+        }
         val editorState = classEditViewModel.editor.collectAsStateWithLifecycle().value
         val requestClose = remember(classEditViewModel) { { classEditViewModel.requestClose() } }
         BackHandler(onBack = requestClose)
@@ -97,10 +112,87 @@ internal fun NavGraphBuilder.classEditRoute(
             onCancel = requestClose,
             onConfirmDiscard = classEditViewModel::confirmDiscard,
             onDismissDiscard = classEditViewModel::dismissDiscard,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize(),
+            onAddSeveral = { openClassBatch(navController) }.takeIf {
+                offersSeveralClasses(
+                    classId = entry.arguments?.getString("classId"),
+                    date = entry.arguments?.getString("date")
+                )
+            }
         )
     }
 }
+
+internal fun openClassBatch(navController: NavController) {
+    // Single top, so a double tap does not stack two lists.
+    navController.navigate(MakRoutes.EditMany) { launchSingleTop = true }
+}
+
+internal fun NavGraphBuilder.classBatchRoute(
+    navController: NavController,
+    onBack: () -> Unit,
+    topBar: TopBarState
+) {
+    composable(route = MakRoutes.EditMany) {
+        val viewModel: ClassBatchViewModel = koinViewModel()
+        val openState = viewModel.opened.collectAsStateWithLifecycle().value
+        LaunchedEffect(Unit) { viewModel.openOnce() }
+        if (openState != ClassEditOpenState.Open) {
+            LaunchedEffect(openState) {
+                if (openState == ClassEditOpenState.Missing) onBack()
+            }
+            PlanEditingWait()
+            return@composable
+        }
+        val scrollState = rememberScrollState()
+        val nameFocus = remember { FocusRequester() }
+        LaunchedEffect(viewModel, navController) {
+            viewModel.effects.collect { effect ->
+                when (effect) {
+                    // Launched apart: a touch cancels the scroll and must not stop collecting effects.
+                    // Focus comes last, because its own scroll would cancel this one halfway.
+                    ClassBatchEffect.ShowForm -> launch {
+                        scrollState.animateScrollTo(0)
+                        nameFocus.requestFocus()
+                    }
+
+                    ClassBatchEffect.Saved, ClassBatchEffect.Close -> {
+                        if (navController.currentBackStackEntry?.destination?.route == MakRoutes.EditMany) {
+                            if (effect == ClassBatchEffect.Saved) {
+                                navController.previousBackStackEntry?.savedStateHandle?.set(SEVERAL_CLASSES_SAVED, true)
+                            }
+                            navController.popBackStack()
+                        }
+                    }
+                }
+            }
+        }
+        BackHandler(onBack = viewModel::requestClose)
+        DeclareTopBar(topBar, TopBarSpec(MakRoutes.EditMany, onBack = viewModel::requestClose))
+        ClassBatchScreen(
+            state = viewModel.state.collectAsStateWithLifecycle().value,
+            onFormChanged = viewModel::update,
+            onAdd = viewModel::submitForm,
+            onCancelEdit = viewModel::cancelEdit,
+            onEditRow = viewModel::startEdit,
+            onRemoveRow = viewModel::requestRemoval,
+            onConfirmRemoval = viewModel::confirmRemoval,
+            onDismissRemoval = viewModel::dismissRemoval,
+            onSave = viewModel::save,
+            onConfirmSaveWithoutForm = viewModel::confirmSaveWithoutForm,
+            onDismissSaveWithoutForm = viewModel::dismissSaveWithoutForm,
+            onCancel = viewModel::requestClose,
+            onConfirmDiscard = viewModel::confirmDiscard,
+            onDismissDiscard = viewModel::dismissDiscard,
+            modifier = Modifier.fillMaxSize(),
+            scrollState = scrollState,
+            nameFocus = nameFocus
+        )
+    }
+}
+
+/** Set on the destination below „Dodaj kilka zajęć” after its list was saved. */
+private const val SEVERAL_CLASSES_SAVED = "severalClassesSaved"
 
 internal fun NavGraphBuilder.occurrenceDetailsRoute(
     navController: NavController,
@@ -163,8 +255,36 @@ internal fun NavGraphBuilder.occurrenceDetailsRoute(
                 occurrenceViewModel.openEditDialog()
             },
             onEditFromSelectedDate = { openSeriesEditor(true) },
-            onEditSeries = { openSeriesEditor(false) }
+            onEditSeries = { openSeriesEditor(false) },
+            onOpenSubjectTerms = {
+                occurrenceViewModel.selectedClassId.value?.let { openSubjectTerms(navController, it) }
+            }
         )
+    }
+}
+
+internal fun NavGraphBuilder.subjectTermsRoute(onOpenOccurrence: (String) -> Unit) {
+    composable(
+        route = MakRoutes.SubjectTerms,
+        arguments = listOf(navArgument("classId") { type = NavType.LongType })
+    ) {
+        val subjectTermsViewModel: SubjectTermsViewModel = koinViewModel()
+        SubjectTermsScreen(
+            state = subjectTermsViewModel.state.collectAsStateWithLifecycle().value,
+            onTypeSelected = subjectTermsViewModel::selectType,
+            onOpenTerm = onOpenOccurrence,
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+}
+
+/** Details opened from the list go back to it instead of stacking a second one. */
+private fun openSubjectTerms(navController: NavController, classId: Long) {
+    if (navController.previousBackStackEntry?.destination?.route == MakRoutes.SubjectTerms) {
+        navController.popBackStack()
+    } else {
+        // Single top, so a double tap does not stack two lists.
+        navController.navigate(subjectTermsRoute(classId)) { launchSingleTop = true }
     }
 }
 

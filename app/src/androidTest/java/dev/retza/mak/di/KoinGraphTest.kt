@@ -9,6 +9,7 @@ import dev.retza.mak.data.repository.SemesterRepository
 import dev.retza.mak.export.PlanBackupService
 import dev.retza.mak.ui.AppViewModel
 import dev.retza.mak.ui.CurrentMoment
+import dev.retza.mak.ui.edit.ClassBatchViewModel
 import dev.retza.mak.ui.edit.ClassEditViewModel
 import dev.retza.mak.ui.feedback.FeedbackSink
 import dev.retza.mak.ui.occurrence.OccurrenceViewModel
@@ -18,6 +19,7 @@ import dev.retza.mak.ui.semester.SemesterViewModel
 import dev.retza.mak.settings.SettingsPreferences
 import dev.retza.mak.ui.settings.SettingsViewModel
 import dev.retza.mak.ui.setup.SetupViewModel
+import dev.retza.mak.ui.subject.SubjectTermsViewModel
 import dev.retza.mak.ui.today.TodayViewModel
 import dev.retza.mak.update.InstalledAppInfoProvider
 import dev.retza.mak.update.UpdateCheckService
@@ -67,6 +69,8 @@ class KoinGraphTest {
         assertNotNull(koin.get<AppViewModel>())
         // Hosts get SavedStateHandle from viewModel(); resolving directly must pass it in.
         assertNotNull(koin.get<OccurrenceViewModel> { parametersOf(SavedStateHandle()) })
+        assertNotNull(koin.get<SubjectTermsViewModel> { parametersOf(SavedStateHandle()) })
+        assertNotNull(koin.get<ClassBatchViewModel> { parametersOf(SavedStateHandle()) })
         assertNotNull(koin.get<ClassEditViewModel> { parametersOf(SavedStateHandle()) })
         assertNotNull(koin.get<SemesterViewModel> { parametersOf(SavedStateHandle()) })
         assertNotNull(koin.get<SetupViewModel> { parametersOf(SavedStateHandle()) })
