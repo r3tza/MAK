@@ -2,6 +2,17 @@
 
 Techniczna historia wydań dla agentów. Notatki dla użytkowników są w `app/src/main/assets/release_notes.json`.
 
+## 0.6.0, 2026-12-22
+
+- Edycja zajęć od wybranej daty (I-114): dialog „Zakres edycji” z wyborem „Tylko ten termin”, „Od wybranej daty” i „Cała seria”. Edycja od daty dzieli serię (`startsOn`, `endsBefore`, `editClassFrom`) i zachowuje wcześniejsze terminy. Migracja Room 4 do 5. Plan z podzieloną serią ma eksport JSON w wersji 5, a pozostałe plany zostają przy wersji 4. MAK 0.5.0 odrzuca wersję 5 z prośbą o aktualizację.
+- Ekran „Dodaj kilka zajęć” (I-121) z formularza zajęć i z kreatora: wspólny kierunek i powtarzanie, lista do poprawy przed zapisem i jeden zapis całej listy (`ClassBatchViewModel`, `saveNewClasses`).
+- Ekran „Terminy przedmiotu” (I-120) otwierany akcją „Wszystkie terminy”: kolumna daty, wyróżniony najbliższy termin, pasek minionych terminów, filtr typu i przypięty nagłówek miesiąca (`subjectTerms`, `SubjectTermsScreen`).
+- „Użyj kierunków z poprzedniego semestru” w kreatorze (I-115, `saveSetupFromSemester`).
+- Lista „Planu”: menu dnia po przytrzymaniu (I-118) i pole „Pokaż odwołane” wspólne z kalendarzem (I-119).
+- Aktualizacje: „Ponów instalację” przez 180 sekund używa zachowanego APK (I-113), a automatyczne sprawdzenie pokazuje jedno powiadomienie na wersję (I-116).
+- Poprawki: szczegóły terminu usuniętego przez edycję zamykają się same (`closesVanishedDetails`), zakończony kreator nie wraca po dotknięciu „Plan”, po zakończeniu procesu kreator wraca do kroku „Dodaj zajęcia”, a jego ponowny zapis aktualizuje osobne kalendarze kierunków.
+- Porządki po I-112: bieżąca chwila ekranów w `CurrentMoment`, reguła odświeżania widgetu w `nextPlanRefresh` i `WidgetRefreshAlarmReceiver`.
+
 ## 0.5.0, 2026-11-12
 
 - Plan na jutro wieczorem (I-111): 2 godziny po końcu ostatnich nieodwołanych zajęć, a w dniu bez zajęć o 18:00, ekran „Dzisiaj” i widget pokazują następny dzień kalendarzowy z kartą podsumowania tego dnia (`TomorrowPlan`, `tomorrowSwitchTime`, `shownPlanDate`). Przełącznik „Pokazuj jutrzejszy plan wieczorem” w sekcji „Wygląd”, domyślnie włączony, zapisany tylko na telefonie (`PlanDisplaySettings`).
