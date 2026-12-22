@@ -279,7 +279,14 @@ internal fun NavGraphBuilder.occurrenceDetailsRoute(
 internal fun NavGraphBuilder.subjectTermsRoute(onOpenOccurrence: (String) -> Unit) {
     composable(
         route = MakRoutes.SubjectTerms,
-        arguments = listOf(navArgument("classId") { type = NavType.LongType })
+        arguments = listOf(
+            navArgument("classId") { type = NavType.LongType },
+            navArgument("semesterId") {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            }
+        )
     ) {
         val subjectTermsViewModel: SubjectTermsViewModel = koinViewModel()
         SubjectTermsScreen(

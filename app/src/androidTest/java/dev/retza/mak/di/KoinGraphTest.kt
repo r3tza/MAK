@@ -15,6 +15,7 @@ import dev.retza.mak.ui.feedback.FeedbackSink
 import dev.retza.mak.ui.occurrence.OccurrenceViewModel
 import dev.retza.mak.ui.schedule.ScheduleViewModel
 import dev.retza.mak.ui.programs.StudyProgramsViewModel
+import dev.retza.mak.ui.semester.SemesterClassesViewModel
 import dev.retza.mak.ui.semester.SemesterViewModel
 import dev.retza.mak.settings.SettingsPreferences
 import dev.retza.mak.ui.settings.SettingsViewModel
@@ -73,6 +74,7 @@ class KoinGraphTest {
         assertNotNull(koin.get<ClassBatchViewModel> { parametersOf(SavedStateHandle()) })
         assertNotNull(koin.get<ClassEditViewModel> { parametersOf(SavedStateHandle()) })
         assertNotNull(koin.get<SemesterViewModel> { parametersOf(SavedStateHandle()) })
+        assertNotNull(koin.get<SemesterClassesViewModel> { parametersOf(SavedStateHandle()) })
         assertNotNull(koin.get<SetupViewModel> { parametersOf(SavedStateHandle()) })
         assertNotNull(koin.get<SettingsViewModel>())
         assertNotNull(koin.get<StudyProgramsViewModel>())

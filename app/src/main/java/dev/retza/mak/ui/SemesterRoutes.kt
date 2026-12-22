@@ -22,6 +22,8 @@ import dev.retza.mak.ui.freedays.FreeDayEditorViewModel
 import dev.retza.mak.ui.freedays.FreeDaysScreen
 import dev.retza.mak.ui.freedays.FreeDaysViewModel
 import dev.retza.mak.ui.semester.SemesterCalendarsScreen
+import dev.retza.mak.ui.semester.SemesterClassesScreen
+import dev.retza.mak.ui.semester.SemesterClassesViewModel
 import dev.retza.mak.ui.semester.SemesterCourseAddScreen
 import dev.retza.mak.ui.semester.SemesterCourseEditScreen
 import dev.retza.mak.ui.semester.SemesterCoursesScreen
@@ -52,15 +54,18 @@ internal fun NavGraphBuilder.semesterRoutes(navController: NavController) {
         ) { entry ->
             val semesterViewModel = semesterGraphViewModel(navController, entry)
             SemesterEffects(semesterViewModel, navController)
+            val semesterClassesViewModel = semesterClassesViewModel(navController, entry)
             val semesterId = entry.arguments?.getString("semesterId")
             SemesterScreen(
                 state = semesterViewModel.semester.collectAsStateWithLifecycle().value,
+                subjectCount = semesterClassesViewModel.state.collectAsStateWithLifecycle().value.subjectCount,
                 onSemesterNameChanged = semesterViewModel::updateSemesterName,
                 onSemesterStartDateChanged = semesterViewModel::updateSemesterStartDate,
                 onSemesterEndDateChanged = semesterViewModel::updateSemesterEndDate,
                 onSemesterFirstWeekChanged = semesterViewModel::updateSemesterFirstWeek,
                 onSaveSemester = semesterViewModel::saveSemester,
                 onOpenCourses = { semesterId?.let { navController.navigate(semesterCoursesRoute(it)) } },
+                onOpenClasses = { semesterId?.let { navController.navigate(semesterClassesRoute(it)) } },
                 onOpenOverrides = { semesterId?.let { navController.navigate(semesterOverridesRoute(it)) } },
                 onOpenFreeDays = { semesterId?.let { navController.navigate(semesterFreeDaysRoute(it)) } },
                 onOpenCalendars = { semesterId?.let { navController.navigate(semesterCalendarsRoute(it)) } },
@@ -90,6 +95,21 @@ internal fun NavGraphBuilder.semesterRoutes(navController: NavController) {
                 onDeleteCourse = semesterViewModel::requestCourseDeletion,
                 onConfirmCourseDeletion = semesterViewModel::confirmCourseDeletion,
                 onCancelCourseDeletion = semesterViewModel::cancelCourseDeletion,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+
+        composable(
+            route = MakRoutes.SemesterClasses,
+            arguments = listOf(navArgument("semesterId") { type = NavType.StringType })
+        ) { entry ->
+            val semesterId = entry.arguments?.getString("semesterId")
+            SemesterClassesScreen(
+                state = semesterClassesViewModel(navController, entry).state.collectAsStateWithLifecycle().value,
+                onOpenSubject = { classId ->
+                    // Single top, so a double tap does not stack two lists.
+                    navController.navigate(subjectTermsRoute(classId, semesterId)) { launchSingleTop = true }
+                },
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -270,10 +290,17 @@ internal fun NavGraphBuilder.semesterRoutes(navController: NavController) {
 
 /** The semester screens share one view model, kept by the semester navigation graph entry. */
 @Composable
-private fun semesterGraphViewModel(navController: NavController, entry: NavBackStackEntry): SemesterViewModel {
-    val graphEntry = remember(entry) { navController.getBackStackEntry(MakRoutes.SemesterGraph) }
-    return koinViewModel(viewModelStoreOwner = graphEntry)
-}
+private fun semesterGraphViewModel(navController: NavController, entry: NavBackStackEntry): SemesterViewModel =
+    koinViewModel(viewModelStoreOwner = semesterGraphEntry(navController, entry))
+
+/** Shared by the row on „Semestr” and the list it opens. */
+@Composable
+private fun semesterClassesViewModel(navController: NavController, entry: NavBackStackEntry): SemesterClassesViewModel =
+    koinViewModel(viewModelStoreOwner = semesterGraphEntry(navController, entry))
+
+@Composable
+private fun semesterGraphEntry(navController: NavController, entry: NavBackStackEntry): NavBackStackEntry =
+    remember(entry) { navController.getBackStackEntry(MakRoutes.SemesterGraph) }
 
 @Composable
 internal fun SemesterEffects(

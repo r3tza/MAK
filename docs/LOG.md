@@ -2,6 +2,13 @@
 
 Najnowsze wpisy są u góry. Czytaj kilka ostatnich przy rozpoczynaniu pracy. Trwałe reguły są w `PRODUCT.md`, `DOMAIN.md`, `FEATURES.md`, `ARCHITECTURE.md` i `STACK.md`. Archiwum jest zapisem historii, nie źródłem bieżącego statusu.
 
+## 2026-12-22: Wszystkie zajęcia semestru (I-122)
+
+- Decyzja użytkownika: konfiguracja semestru ma „Wszystkie zajęcia” z podziałem na zwijane kierunki, a dotknięcie zajęć prowadzi do ich wszystkich terminów. Zmiana wychodzi w wydaniu 0.6.1.
+- Decyzja użytkownika: lista ma jeden wiersz na przedmiot, a pod nazwą jego zajęcia. Odrzucone: osobny wiersz na każde zajęcia, bo nazwa się powtarza.
+- Decyzja użytkownika: w nieaktywnym semestrze lista zajęć i lista terminów są podglądem bez szczegółów i edycji. Odrzucone: szczegóły i edycja w każdym semestrze, bo wymagają przebudowy szczegółów terminu i formularza zajęć, oraz wiersz tylko w aktywnym semestrze.
+- Agent przy wdrożeniu: kierunek ukryty na telefonie jest na liście z dopiskiem „ukryty na tym telefonie”, bo konfiguracja semestru pokazuje wszystkie kierunki. Jego terminy też są podglądem, bo szczegóły działają na widocznym planie.
+
 ## 2026-12-22: Kierunki poprzedniego semestru, terminy przedmiotu i kilka zajęć naraz (I-115, I-120, I-121)
 
 - Decyzja użytkownika (I-115): krok kierunków w kreatorze ma przycisk „Użyj kierunków z poprzedniego semestru”, który otwiera dialog z wyborem kierunków.
@@ -165,9 +172,3 @@ Najnowsze wpisy są u góry. Czytaj kilka ostatnich przy rozpoczynaniu pracy. Tr
 - Decyzja użytkownika z 2026-10-11 (I-97): ekran „Powiadomienia” zawsze pokazuje wszystkie rodzaje; główny przełącznik włącza albo wyłącza wszystkie naraz i jest włączony, gdy włączony jest co najmniej jeden rodzaj. Wiersz w ustawieniach nazywa się „Powiadomienia” i pokazuje „Wszystkie włączone”, „Włączone: 1 z 2” albo „Wyłączone”, bez godziny i wyprzedzenia. Odrzucone: warianty A i C podsumowania z artefaktu, bo przy kolejnych rodzajach stają się nieczytelne.
 - Decyzja użytkownika z 2026-10-11 (I-97): ekran „Powiadomienia” w wariancie C z artefaktu, czyli przełącznik „Wszystkie powiadomienia”, sekcje tematów i wiersze rodzajów z przełącznikiem i wartością pod nazwą, która otwiera dialog wyboru. Odrzucone: wariant A (pola wyboru pod każdym rodzajem) i B (grupowanie według pory ze wspólną godziną i wyprzedzeniem).
 - Decyzja użytkownika z 2026-10-11 (I-98): nowe powiadomienia o okienkach „Dzień wcześniej” i „Przed zajęciami”, jak przy kolizjach, z własną godziną i wyprzedzeniem. Powiadomienie przed zajęciami przychodzi przed zajęciami, po których zaczyna się okienko, na przykład „Okienko 10:30-12:00 po zajęciach: Analiza danych”. Użytkownik 2026-10-11 zmienił pierwotny tekst „Po Analizie masz okienko 10:30-12:00”, bo aplikacja nie odmienia nazw zajęć.
-
-## 2026-10-11: Zakres poprawek po przeglądzie zmian z audytu (I-91 do I-94)
-
-- Fakty: Przegląd zmian z audytu z 2026-10-11 dał zadania I-91 do I-94. Agent ocenił każdy punkt w kodzie i rozpisał w `PLAN.md` tylko te, które naprawiają błąd albo usuwają zbędną pracę lub kopię reguły.
-- Decyzja użytkownika z 2026-10-11: odrzucone są I-93 w całości, I-91 punkt 5, I-92 punkty 2, 3 i 6, I-94 punkty 2 i 3 oraz zamiana `OccurrenceStatusUi` na enum domenowy z I-94 punktu 6. Nie proponuj ich ponownie bez nowego powodu.
-- Uzasadnienie: I-93 przebudowuje dopuszczanie edycji, które działa i nie ma znanego wyścigu; przebudowa niesie ryzyko nowego wyścigu bez korzyści dla użytkownika. Opisana w I-93 różnica między lambdą `hasDraft` a kolektorem w `SemesterViewModel` nie jest błędem, bo `releaseIfNoDraft()` sprawdza lambdę z `courseFormOpen`. Wspólny kalendarz z najniższym identyfikatorem ma trzy kopie na trzech różnych typach. Zysk wydajności z I-92 punktów 2, 3 i 6 jest niezauważalny przy wielkości planu. I-94 punkty 2 i 3 zmieniają wiele plików bez skutku dla użytkownika. `OccurrenceStatusUi` ma własne nazwy, etykiety i ikony.

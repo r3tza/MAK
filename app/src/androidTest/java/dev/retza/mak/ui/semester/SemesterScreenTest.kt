@@ -76,12 +76,14 @@ class SemesterScreenTest {
                             ),
                             overrideCount = 1
                         ),
+                        subjectCount = 4,
                         onSemesterNameChanged = {},
                         onSemesterStartDateChanged = {},
                         onSemesterEndDateChanged = {},
                         onSemesterFirstWeekChanged = {},
                         onSaveSemester = {},
                         onOpenCourses = { opened = "courses" },
+                        onOpenClasses = { opened = "classes" },
                         onOpenOverrides = { opened = "overrides" },
                         onOpenFreeDays = { opened = "free-days" },
                         onOpenCalendars = { opened = "calendars" },
@@ -103,6 +105,8 @@ class SemesterScreenTest {
         }
         composeTestRule.onNodeWithText("Kierunki").performScrollTo().assertIsDisplayed().performClick()
         assertEquals("courses", opened)
+        composeTestRule.onNodeWithText("4 przedmioty").performScrollTo().assertIsDisplayed().performClick()
+        assertEquals("classes", opened)
         composeTestRule.onNodeWithText("Korekty tygodni").performScrollTo().assertIsDisplayed().performClick()
         assertEquals("overrides", opened)
     }
@@ -119,12 +123,14 @@ class SemesterScreenTest {
                             semester = SemesterFormUiState(name = "Semestr zimowy"),
                             calendars = listOf(calendar(1L), calendar(2L, "2026-11-01", "2027-03-15"))
                         ),
+                        subjectCount = 4,
                         onSemesterNameChanged = {},
                         onSemesterStartDateChanged = {},
                         onSemesterEndDateChanged = {},
                         onSemesterFirstWeekChanged = {},
                         onSaveSemester = {},
                         onOpenCourses = {},
+                        onOpenClasses = {},
                         onOpenOverrides = {},
                         onOpenFreeDays = {},
                         onOpenCalendars = { opened = "calendars" },

@@ -8,10 +8,11 @@ object MakRoutes {
     const val Edit = "edit?classId={classId}&date={date}&fromDate={fromDate}"
     const val EditMany = "edit-many"
     const val Occurrence = "occurrence/{classId}/{date}"
-    const val SubjectTerms = "subject-terms/{classId}"
+    const val SubjectTerms = "subject-terms/{classId}?semesterId={semesterId}"
     const val SemesterGraph = "semester-graph/{semesterId}"
     const val Semester = "semester/{semesterId}"
     const val SemesterCourses = "semester/{semesterId}/courses"
+    const val SemesterClasses = "semester/{semesterId}/classes"
     const val SemesterCourseAdd = "semester/{semesterId}/course-new"
     const val SemesterCourseEdit = "semester/{semesterId}/course/{assignmentId}"
     const val SemesterOverrides = "semester/{semesterId}/week-overrides"
@@ -38,7 +39,9 @@ fun occurrenceRoute(occurrenceId: String): String {
     return "occurrence/${parts[0]}/${parts.getOrElse(1) { "" }}"
 }
 
-fun subjectTermsRoute(classId: Long): String = "subject-terms/$classId"
+/** Without [semesterId] the terms come from the active semester. */
+fun subjectTermsRoute(classId: Long, semesterId: String? = null): String =
+    "subject-terms/$classId" + (semesterId?.let { "?semesterId=$it" } ?: "")
 
 fun editRoute(classId: Long, date: String, fromDate: String? = null): String =
     "edit?classId=$classId&date=$date" + (fromDate?.let { "&fromDate=$it" } ?: "")
@@ -55,6 +58,8 @@ fun semesterGraphRoute(id: String): String = "semester-graph/$id"
 fun studyProgramEditRoute(id: Long): String = "settings/programs/$id"
 
 fun semesterCoursesRoute(id: String): String = "semester/$id/courses"
+
+fun semesterClassesRoute(id: String): String = "semester/$id/classes"
 
 fun semesterCourseAddRoute(id: String): String = "semester/$id/course-new"
 
@@ -109,6 +114,7 @@ internal fun titleForRoute(route: String?): String = when (route) {
     MakRoutes.SubjectTerms -> "Terminy przedmiotu"
     MakRoutes.Semester -> "Semestr"
     MakRoutes.SemesterCourses -> "Kierunki"
+    MakRoutes.SemesterClasses -> "Wszystkie zajęcia"
     MakRoutes.SemesterCourseAdd -> "Dodaj kierunek"
     MakRoutes.SemesterCourseEdit -> "Edytuj kierunek"
     MakRoutes.SemesterOverrides -> "Korekty tygodni"
