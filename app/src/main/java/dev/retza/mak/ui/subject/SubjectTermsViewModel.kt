@@ -25,6 +25,7 @@ import dev.retza.mak.ui.edit.classTypeOptions
 import dev.retza.mak.ui.fullDateFormatter
 import dev.retza.mak.ui.monthFormatter
 import dev.retza.mak.ui.rowDateFormatter
+import dev.retza.mak.ui.shortWeekdayFormatter
 import dev.retza.mak.ui.timeFormatter
 import java.time.LocalDateTime
 import java.time.YearMonth
@@ -40,7 +41,11 @@ import org.koin.core.annotation.KoinViewModel
 data class SubjectTermsUiState(
     val isLoading: Boolean = false,
     val subjectName: String = "",
+    val courseName: String = "",
+    val courseColor: String? = null,
     val countLabel: String = "",
+    /** Share of the counted terms that are over; null when every term is cancelled. */
+    val pastFraction: Float? = null,
     /** Empty when the subject has one type, so there is nothing to choose. */
     val typeOptions: List<String> = emptyList(),
     /** Null for all types. */
@@ -56,12 +61,15 @@ sealed interface SubjectTermsItem {
 
     data class Term(
         val id: String,
-        val dateLabel: String,
+        val dayLabel: String,
+        val weekdayLabel: String,
         val timeLabel: String,
         val detailsLabel: String,
         val status: OccurrenceStatusUi,
         val statusLabel: String?,
         val isPast: Boolean,
+        /** "Teraz" or "Najbliższy termin" on the one term the list opens at; null on the others. */
+        val nearestLabel: String?,
         val description: String
     ) : SubjectTermsItem
 }
@@ -138,6 +146,7 @@ private fun buildState(
 
     val held = shown.filter { it.status != OccurrenceStatus.CANCELLED }
     val remaining = held.filter { it.phaseAt(moment) != OccurrencePhase.PAST }
+    val nearest = remaining.firstOrNull()
     val showType = typeOptions.isNotEmpty() && selectedType == null
 
     val items = mutableListOf<SubjectTermsItem>()
@@ -148,13 +157,18 @@ private fun buildState(
             month.atDay(1).format(monthFormatter).replaceFirstChar { it.titlecase(AppLocale) }
         )
         monthTerms.forEachIndexed { index, term ->
-            if (term === remaining.firstOrNull()) firstShownIndex = if (index == 0) headingIndex else items.size
-            items += term.toItem(showType, moment)
+            if (term === nearest) firstShownIndex = if (index == 0) headingIndex else items.size
+            items += term.toItem(showType, isNearest = term === nearest, moment)
         }
     }
+    // A subject belongs to one program, so every term has the same one.
+    val program = allTerms.first().studyProgram
     return SubjectTermsUiState(
         subjectName = allTerms.first().name.trim(),
+        courseName = program?.name.orEmpty(),
+        courseColor = program?.color,
         countLabel = "Pozostałe terminy: ${remaining.size} z ${held.size}",
+        pastFraction = if (held.isEmpty()) null else (held.size - remaining.size).toFloat() / held.size,
         typeOptions = typeOptions,
         selectedType = selectedType,
         items = items,
@@ -162,9 +176,19 @@ private fun buildState(
     )
 }
 
-private fun PlannedOccurrence.toItem(showType: Boolean, moment: LocalDateTime): SubjectTermsItem.Term {
+private fun PlannedOccurrence.toItem(
+    showType: Boolean,
+    isNearest: Boolean,
+    moment: LocalDateTime
+): SubjectTermsItem.Term {
     val statusUi = status.toUi()
-    val isPast = phaseAt(moment) == OccurrencePhase.PAST
+    val phase = phaseAt(moment)
+    val isPast = phase == OccurrencePhase.PAST
+    val nearestLabel = when {
+        !isNearest -> null
+        phase == OccurrencePhase.CURRENT -> "Teraz"
+        else -> "Najbliższy termin"
+    }
     val time = "${startTime.format(timeFormatter)}-${endTime.format(timeFormatter)}"
     fun statusLabel(dateFormatter: DateTimeFormatter): String? = when (statusUi) {
         OccurrenceStatusUi.Scheduled -> null
@@ -173,13 +197,16 @@ private fun PlannedOccurrence.toItem(showType: Boolean, moment: LocalDateTime): 
     }
     return SubjectTermsItem.Term(
         id = id,
-        dateLabel = date.format(rowDateFormatter),
+        dayLabel = date.dayOfMonth.toString(),
+        weekdayLabel = date.format(shortWeekdayFormatter),
         timeLabel = time,
         detailsLabel = listOfNotNull(classItem.type.takeIf { showType }, room).joinToString(", "),
         status = statusUi,
         statusLabel = statusLabel(rowDateFormatter),
         isPast = isPast,
+        nearestLabel = nearestLabel,
         description = listOfNotNull(
+            nearestLabel,
             date.format(fullDateFormatter),
             time,
             classItem.type,

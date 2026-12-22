@@ -219,9 +219,11 @@ Ekran „Dodaj kilka zajęć” służy do przepisania harmonogramu, na przykła
 
 W szczegółach terminu, między danymi a notatkami, akcja „Wszystkie terminy” otwiera ekran „Terminy przedmiotu” (decyzja użytkownika z 2026-12-22, I-120). Ekran pokazuje wszystkie terminy przedmiotu w aktywnym semestrze (`DOMAIN.md`, „Przedmiot”).
 
-- nagłówek nad listą nie przewija się: nazwa przedmiotu, „Pozostałe terminy: {N} z {M}” i pole „Typ” z opcją „Wszystkie”; pola nie ma, gdy przedmiot ma jeden typ zajęć;
-- liczby dotyczą wybranego typu i pomijają odwołane terminy; termin należy do pozostałych do swojego końca;
-- terminy są pogrupowane pod nagłówkami miesięcy; wiersz podaje datę, godziny, typ (tylko przy „Wszystkie”), salę oraz ikonę i nazwę stanu; przeniesiony termin podaje też pierwotną datę;
+- nagłówek nad listą nie przewija się: nazwa przedmiotu, kierunek w swoim kolorze, pasek minionych terminów, „Pozostałe terminy: {N} z {M}” i pole „Typ” z opcją „Wszystkie”; pola nie ma, gdy przedmiot ma jeden typ zajęć;
+- liczby i pasek dotyczą wybranego typu i pomijają odwołane terminy; termin należy do pozostałych do swojego końca; gdy wszystkie terminy są odwołane, paska nie ma; czytnik ekranu pomija pasek, bo to samo mówią liczby;
+- terminy są pogrupowane pod nagłówkami miesięcy; nagłówek bieżącego miesiąca listy zostaje u góry podczas przewijania, bo wiersz podaje tylko dzień;
+- wiersz ma po lewej kolumnę daty z numerem dnia i skrótem dnia tygodnia, a po prawej godziny, typ (tylko przy „Wszystkie”), salę oraz ikonę i nazwę stanu; przeniesiony termin podaje też pierwotną datę (wariant A, decyzja użytkownika z 2026-12-22);
+- najbliższy termin, który nie jest odwołany, ma neutralne tło i podpis „Najbliższy termin”, a podczas zajęć „Teraz”; czytnik ekranu czyta ten podpis na początku;
 - minione terminy mają przygaszony tekst, a czytnik ekranu czyta przy nich „minione”;
 - lista otwiera się na najbliższym terminie, który nie minął i nie jest odwołany, a gdy wszystkie minęły, na końcu; powrót ze szczegółów zachowuje miejsce na liście;
 - dotknięcie wiersza otwiera szczegóły terminu; „Wszystkie terminy” w szczegółach otwartych z listy wraca do tej listy;

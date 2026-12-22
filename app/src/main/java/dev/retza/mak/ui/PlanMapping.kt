@@ -16,6 +16,7 @@ import java.time.format.DateTimeFormatter
 internal val fullDateFormatter = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", AppLocale)
 internal val todayTitleFormatter = DateTimeFormatter.ofPattern("EEEE, d MMMM", AppLocale)
 internal val rowDateFormatter = DateTimeFormatter.ofPattern("EEE, d MMM", AppLocale)
+internal val shortWeekdayFormatter = DateTimeFormatter.ofPattern("EEE", AppLocale)
 internal val shortDateFormatter = DateTimeFormatter.ofPattern("d MMM", AppLocale)
 internal val dayMonthFormatter = DateTimeFormatter.ofPattern("d MMMM", AppLocale)
 internal val shortDateWithYearFormatter = DateTimeFormatter.ofPattern("d MMM yyyy", AppLocale)

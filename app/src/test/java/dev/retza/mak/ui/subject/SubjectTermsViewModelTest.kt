@@ -19,6 +19,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -119,8 +120,61 @@ class SubjectTermsViewModelTest {
 
         val term = openedViewModel().state.value.terms().single { it.id == "1:2026-09-28" }
 
-        assertEquals("śr., 30 wrz", term.dateLabel)
+        assertEquals("30 śr.", "${term.dayLabel} ${term.weekdayLabel}")
         assertEquals("Przeniesione, pierwotnie pon., 28 wrz", term.statusLabel)
+    }
+
+    @Test
+    fun termInProgressIsMarkedAsCurrent() = runTest(mainDispatcher) {
+        val marked = openedViewModel().state.value.terms().single { it.nearestLabel != null }
+
+        assertEquals("1:2026-09-21" to "Teraz", marked.id to marked.nearestLabel)
+    }
+
+    @Test
+    fun nearestTermIsMarkedOutsideClassHours() = runTest(mainDispatcher) {
+        cancel(LocalDate.of(2026, 9, 28))
+
+        val marked = openedViewModel(now = "2026-09-21T10:00:00Z").state.value.terms()
+            .single { it.nearestLabel != null }
+
+        assertEquals("1:2026-10-05" to "Najbliższy termin", marked.id to marked.nearestLabel)
+    }
+
+    @Test
+    fun screenReaderHearsThatTheTermIsNearest() = runTest(mainDispatcher) {
+        val marked = openedViewModel().state.value.terms().single { it.nearestLabel != null }
+
+        assertTrue(marked.description, marked.description.startsWith("Teraz, "))
+    }
+
+    @Test
+    fun noTermIsMarkedWhenEveryTermIsPast() = runTest(mainDispatcher) {
+        val terms = openedViewModel(now = "2026-11-10T08:00:00Z").state.value.terms()
+
+        assertTrue(terms.all { it.nearestLabel == null })
+    }
+
+    @Test
+    fun progressLeavesOutCancelledTerms() = runTest(mainDispatcher) {
+        cancel(LocalDate.of(2026, 9, 7))
+        cancel(LocalDate.of(2026, 9, 28))
+
+        assertEquals(1f / 6f, openedViewModel().state.value.pastFraction)
+    }
+
+    @Test
+    fun progressIsAbsentWhenEveryTermIsCancelled() = runTest(mainDispatcher) {
+        repeat(8) { week -> cancel(LocalDate.of(2026, 9, 7).plusWeeks(week.toLong())) }
+
+        assertNull(openedViewModel().state.value.pastFraction)
+    }
+
+    @Test
+    fun headerNamesTheProgramInItsColor() = runTest(mainDispatcher) {
+        val state = openedViewModel().state.value
+
+        assertEquals("Informatyka" to "#137B71", state.courseName to state.courseColor)
     }
 
     // By default the lecture of 21 September, 9:00-10:30, is in progress.

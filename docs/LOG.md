@@ -6,6 +6,7 @@ Najnowsze wpisy są u góry. Czytaj kilka ostatnich przy rozpoczynaniu pracy. Tr
 
 - Decyzja użytkownika (I-115): krok kierunków w kreatorze ma przycisk „Użyj kierunków z poprzedniego semestru”, który otwiera dialog z wyborem kierunków.
 - Decyzja użytkownika (I-120): lista terminów obejmuje cały przedmiot, czyli wszystkie typy zajęć o tej samej nazwie na jednym kierunku.
+- Decyzja użytkownika (I-120): ekran „Terminy przedmiotu” ma wariant A z kolumną daty, wyróżnionym najbliższym terminem oraz kierunkiem i paskiem minionych terminów w nagłówku. Odrzucony wariant B grupował terminy w kartach miesięcy. Przypięty nagłówek miesiąca i podpis „Teraz” podczas zajęć dodał agent przy wdrożeniu, bo wiersz nie podaje już miesiąca, a trwający termin nie jest „najbliższy”.
 - Decyzja użytkownika (I-121): kilka zajęć wpisuje się w formularzu, który dodaje je do listy pod spodem, a potem zapisuje się całą listę.
 - Decyzja użytkownika: przypomnienie przed zajęciami nie jest na razie wdrażane. Zostaje w `QUEUE.md`, sekcja „Pomysły do rozważenia”.
 - Decyzja użytkownika: naprawić trzy błędy znalezione przy testowaniu PR #20. Zmiana od daty albo usunięcie otwartego terminu przy zapisie zamyka szczegóły i „Terminy przedmiotu”, a szczegóły terminu, który zniknął pod innym ekranem, zamykają się same. Zakończony kreator nie wraca po dotknięciu „Plan”. Po zakończeniu procesu kreator wraca do kroku „Dodaj zajęcia”.
