@@ -60,6 +60,7 @@ import dev.retza.mak.ui.components.WeekOverrideScopeChoice
 import dev.retza.mak.ui.components.WeekTypeSelectField
 import dev.retza.mak.ui.components.makRowFocus
 import dev.retza.mak.ui.longDateFormatter
+import dev.retza.mak.ui.subjectCountLabel
 import dev.retza.mak.text.polishPlural
 import dev.retza.mak.domain.toLocalDateOrNull
 import java.time.LocalDate
@@ -189,12 +190,14 @@ fun SemesterScreenUiState.hasPlanDraft(): Boolean =
 @Composable
 fun SemesterScreen(
     state: SemesterScreenUiState,
+    subjectCount: Int,
     onSemesterNameChanged: (String) -> Unit,
     onSemesterStartDateChanged: (String) -> Unit,
     onSemesterEndDateChanged: (String) -> Unit,
     onSemesterFirstWeekChanged: (WeekType) -> Unit,
     onSaveSemester: () -> Unit,
     onOpenCourses: () -> Unit,
+    onOpenClasses: () -> Unit,
     onOpenOverrides: () -> Unit,
     onOpenFreeDays: () -> Unit,
     onOpenCalendars: () -> Unit,
@@ -226,6 +229,15 @@ fun SemesterScreen(
                 "$it ${polishPlural(it, "kierunek", "kierunki", "kierunków")}"
             },
             onClick = onOpenCourses
+        )
+        HorizontalDivider(
+            modifier = Modifier.padding(horizontal = MakSpacing.md),
+            color = MaterialTheme.colorScheme.outlineVariant
+        )
+        SemesterNavigationRow(
+            title = "Wszystkie zajęcia",
+            countLabel = subjectCountLabel(subjectCount),
+            onClick = onOpenClasses
         )
         HorizontalDivider(
             modifier = Modifier.padding(horizontal = MakSpacing.md),

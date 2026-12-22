@@ -107,7 +107,7 @@ fun SubjectTermsScreen(
                                     color = MaterialTheme.colorScheme.outlineVariant
                                 )
                             }
-                            TermRow(item, onClick = { onOpenTerm(item.id) })
+                            TermRow(item, onClick = { onOpenTerm(item.id) }.takeIf { state.opensDetails })
                         }
                     }
                 }
@@ -191,12 +191,13 @@ private fun typeLabel(type: String?): String = type ?: "Wszystkie"
 private val TermRowInset = MakSpacing.sm
 
 @Composable
-private fun TermRow(term: SubjectTermsItem.Term, onClick: () -> Unit) {
+private fun TermRow(term: SubjectTermsItem.Term, onClick: (() -> Unit)?) {
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
     val primary = if (term.isPast) secondary else MaterialTheme.colorScheme.onSurface
     val highlight = if (term.nearestLabel != null) {
         Modifier.background(MaterialTheme.colorScheme.surfaceContainer)
     } else Modifier
+    val click = if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -204,8 +205,8 @@ private fun TermRow(term: SubjectTermsItem.Term, onClick: () -> Unit) {
             .makRowFocus()
             .clip(MaterialTheme.shapes.medium)
             .then(highlight)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = term.description }
+            .then(click)
+            .semantics(mergeDescendants = true) { contentDescription = term.description }
             .padding(horizontal = TermRowInset, vertical = MakSpacing.md),
         horizontalArrangement = Arrangement.spacedBy(MakSpacing.md),
         verticalAlignment = Alignment.CenterVertically

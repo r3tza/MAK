@@ -93,6 +93,9 @@ internal val shortDayNames = linkedMapOf(
 internal fun classCountLabel(count: Int): String =
     "$count ${polishPlural(count, "zajęcie", "zajęcia", "zajęć")}"
 
+internal fun subjectCountLabel(count: Int): String =
+    "$count ${polishPlural(count, "przedmiot", "przedmioty", "przedmiotów")}"
+
 internal fun PlannedOccurrence.toUi(
     conflictLabel: String?,
     conflictWith: String? = null,

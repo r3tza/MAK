@@ -33,6 +33,7 @@ import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import org.koin.core.annotation.KoinViewModel
@@ -51,6 +52,8 @@ data class SubjectTermsUiState(
     /** Null for all types. */
     val selectedType: String? = null,
     val items: List<SubjectTermsItem> = emptyList(),
+    /** False when the plan leaves these classes out, because the details show only terms of the plan. */
+    val opensDetails: Boolean = true,
     /** Position in [items] where the list opens. */
     val firstShownIndex: Int = 0
 )
@@ -81,12 +84,23 @@ class SubjectTermsViewModel(
     private val activePlanProvider: ActivePlanProvider,
     private val savedState: SavedStateHandle
 ) : ViewModel() {
+    // Given by „Wszystkie zajęcia” of a semester, which can be inactive.
+    private val semesterId: Long? = savedState.get<String>("semesterId")?.toLongOrNull()
+
     // Resolved only when the plan changes; the type and the minute tick work on the resolved terms.
-    private val terms = activePlanSource.observeActive()
+    private val terms = (semesterId?.let(activePlanSource::observe) ?: activePlanSource.observeActive())
         .map { inputs -> inputs?.let(::resolveTerms).orEmpty() }
+
+    /** Classes of the active semester without the programs hidden on this phone. */
+    private val plannedClassIds = activePlanSource.observeActive()
+        .map { inputs ->
+            inputs?.run { data.visibleTo(display).data.classes.mapTo(mutableSetOf()) { it.id } }.orEmpty()
+        }
+        .distinctUntilChanged()
 
     val state: StateFlow<SubjectTermsUiState> = combine(
         terms,
+        plannedClassIds,
         savedState.getStateFlow<String?>(SELECTED_TYPE, null),
         currentMoment.moment,
         ::buildState
@@ -106,7 +120,9 @@ class SubjectTermsViewModel(
         val key = savedKey()?.takeIf { saved -> data.classes.any { it.subjectKey() == saved } }
             ?: keyOfOpenedClass(data)
             ?: return emptyList()
-        return activePlanProvider.subjectTerms(data.visibleTo(inputs.display), key)
+        // The semester configuration also lists the programs hidden on this phone.
+        val display = if (semesterId == null) inputs.display else inputs.display.copy(hiddenProgramIds = emptySet())
+        return activePlanProvider.subjectTerms(data.visibleTo(display), key)
     }
 
     private fun savedKey(): SubjectKey? {
@@ -133,6 +149,7 @@ class SubjectTermsViewModel(
 
 private fun buildState(
     allTerms: List<PlannedOccurrence>,
+    plannedClassIds: Set<Long>,
     chosenType: String?,
     moment: LocalDateTime
 ): SubjectTermsUiState {
@@ -172,6 +189,7 @@ private fun buildState(
         typeOptions = typeOptions,
         selectedType = selectedType,
         items = items,
+        opensDetails = allTerms.any { it.classId in plannedClassIds },
         firstShownIndex = firstShownIndex ?: items.lastIndex
     )
 }

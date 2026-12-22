@@ -12,6 +12,7 @@ class MakNavigationTest {
         assertEquals("occurrence/42/2026-09-19", occurrenceRoute("42:2026-09-19"))
         assertEquals("edit?classId=42&date=2026-09-19", editRoute(42, "2026-09-19"))
         assertEquals("subject-terms/42", subjectTermsRoute(42))
+        assertEquals("subject-terms/42?semesterId=2", subjectTermsRoute(42, "2"))
         assertEquals("edit", newClassRoute())
         assertEquals("edit?date=2026-09-19", newClassRoute(LocalDate.of(2026, 9, 19)))
         assertEquals("semester/7/courses", semesterCoursesRoute("7"))

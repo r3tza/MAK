@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import dev.retza.mak.data.entity.OccurrenceChangeEntity
 import dev.retza.mak.data.entity.OccurrenceChangeKind
 import dev.retza.mak.domain.ActivePlanProvider
+import dev.retza.mak.settings.InMemorySettingsPreferences
+import dev.retza.mak.settings.SettingsPreferences
 import dev.retza.mak.ui.CurrentMoment
 import dev.retza.mak.ui.FakeRepository
 import dev.retza.mak.ui.MainDispatcherRule
@@ -177,13 +179,43 @@ class SubjectTermsViewModelTest {
         assertEquals("Informatyka" to "#137B71", state.courseName to state.courseColor)
     }
 
+    @Test
+    fun termsOpenedFromTheActiveSemesterOpenTheirDetails() = runTest(mainDispatcher) {
+        val state = openedViewModel(semesterId = "1").state.value
+
+        assertEquals(8 to true, state.terms().size to state.opensDetails)
+    }
+
+    @Test
+    fun termsOfAnInactiveSemesterAreListedWithoutDetails() = runTest(mainDispatcher) {
+        repository.setActiveSemester(2L)
+
+        val state = openedViewModel(semesterId = "1").state.value
+
+        assertEquals(8 to false, state.terms().size to state.opensDetails)
+    }
+
+    @Test
+    fun termsOfAHiddenProgramAreListedInItsSemesterWithoutDetails() = runTest(mainDispatcher) {
+        val preferences = InMemorySettingsPreferences()
+        preferences.setStudyProgramHidden(1L, true)
+
+        val state = openedViewModel(semesterId = "1", preferences = preferences).state.value
+
+        assertEquals(8 to false, state.terms().size to state.opensDetails)
+    }
+
     // By default the lecture of 21 September, 9:00-10:30, is in progress.
-    private fun TestScope.openedViewModel(now: String = "2026-09-21T08:00:00Z"): SubjectTermsViewModel {
+    private fun TestScope.openedViewModel(
+        now: String = "2026-09-21T08:00:00Z",
+        semesterId: String? = null,
+        preferences: SettingsPreferences = InMemorySettingsPreferences()
+    ): SubjectTermsViewModel {
         val viewModel = SubjectTermsViewModel(
-            activePlanSource(repository),
+            activePlanSource(repository, preferences),
             CurrentMoment(Clock.fixed(Instant.parse(now), ZoneId.of("Europe/Warsaw"))),
             ActivePlanProvider(),
-            SavedStateHandle(mapOf("classId" to 1L))
+            SavedStateHandle(mapOf("classId" to 1L, "semesterId" to semesterId))
         )
         backgroundScope.launch { viewModel.state.collect {} }
         advanceUntilIdle()

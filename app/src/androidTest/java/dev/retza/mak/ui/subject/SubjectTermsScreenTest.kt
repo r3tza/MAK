@@ -7,6 +7,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -61,6 +62,13 @@ class SubjectTermsScreenTest {
         composeTestRule.onNodeWithContentDescription(movedTerm.description).performClick()
 
         composeTestRule.runOnIdle { assertEquals(movedTerm.id, opened) }
+    }
+
+    @Test
+    fun rowOutsideThePlanIsNotAButton() {
+        setContent(oneTypeState.copy(opensDetails = false))
+
+        composeTestRule.onNodeWithContentDescription(movedTerm.description).assertIsDisplayed().assertHasNoClickAction()
     }
 
     @Test
