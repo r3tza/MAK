@@ -2,6 +2,17 @@
 
 Najnowsze wpisy są u góry. Czytaj kilka ostatnich przy rozpoczynaniu pracy. Trwałe reguły są w `PRODUCT.md`, `DOMAIN.md`, `FEATURES.md`, `ARCHITECTURE.md` i `STACK.md`. Archiwum jest zapisem historii, nie źródłem bieżącego statusu.
 
+## 2026-12-22: Kierunki poprzedniego semestru, terminy przedmiotu i kilka zajęć naraz (I-115, I-120, I-121)
+
+- Decyzja użytkownika (I-115): krok kierunków w kreatorze ma przycisk „Użyj kierunków z poprzedniego semestru”, który otwiera dialog z wyborem kierunków.
+- Decyzja użytkownika (I-120): lista terminów obejmuje cały przedmiot, czyli wszystkie typy zajęć o tej samej nazwie na jednym kierunku.
+- Decyzja użytkownika (I-120): ekran „Terminy przedmiotu” ma wariant A z kolumną daty, wyróżnionym najbliższym terminem oraz kierunkiem i paskiem minionych terminów w nagłówku. Odrzucony wariant B grupował terminy w kartach miesięcy. Przypięty nagłówek miesiąca i podpis „Teraz” podczas zajęć dodał agent przy wdrożeniu, bo wiersz nie podaje już miesiąca, a trwający termin nie jest „najbliższy”.
+- Decyzja użytkownika (I-121): kilka zajęć wpisuje się w formularzu, który dodaje je do listy pod spodem, a potem zapisuje się całą listę.
+- Decyzja użytkownika: przypomnienie przed zajęciami nie jest na razie wdrażane. Zostaje w `QUEUE.md`, sekcja „Pomysły do rozważenia”.
+- Decyzja użytkownika: naprawić trzy błędy znalezione przy testowaniu PR #20. Zmiana od daty albo usunięcie otwartego terminu przy zapisie zamyka szczegóły i „Terminy przedmiotu”, a szczegóły terminu, który zniknął pod innym ekranem, zamykają się same. Zakończony kreator nie wraca po dotknięciu „Plan”. Po zakończeniu procesu kreator wraca do kroku „Dodaj zajęcia”.
+- Decyzja użytkownika: następne wydanie ma numer 0.6.0. Użytkownik zatwierdził tekst notatek w `release_notes.json`.
+- Wykonanie na zlecenie użytkownika: porządki po przeglądzie I-112. Bieżąca chwila na ekranach i reguła odświeżania widgetu mają po jednym miejscu w kodzie. I-105 i I-106 są zamknięte po przebiegach CI na pull requestach #18 i #19.
+
 ## 2026-12-11: Szablon pull requesta
 
 - Decyzja użytkownika: opis pull requesta ma trzy sekcje, „Zmiany”, „Testy” i „Uwagi”, z szablonu `.github/pull_request_template.md`. Identyfikatory zadań idą do „Zmian”, a zrzuty, niesprawdzone elementy i uwagi o gałęzi do „Uwag” (`WORKFLOW.md`, sekcja „Gałąź i pull request”).
@@ -160,9 +171,3 @@ Najnowsze wpisy są u góry. Czytaj kilka ostatnich przy rozpoczynaniu pracy. Tr
 - Fakty: Przegląd zmian z audytu z 2026-10-11 dał zadania I-91 do I-94. Agent ocenił każdy punkt w kodzie i rozpisał w `PLAN.md` tylko te, które naprawiają błąd albo usuwają zbędną pracę lub kopię reguły.
 - Decyzja użytkownika z 2026-10-11: odrzucone są I-93 w całości, I-91 punkt 5, I-92 punkty 2, 3 i 6, I-94 punkty 2 i 3 oraz zamiana `OccurrenceStatusUi` na enum domenowy z I-94 punktu 6. Nie proponuj ich ponownie bez nowego powodu.
 - Uzasadnienie: I-93 przebudowuje dopuszczanie edycji, które działa i nie ma znanego wyścigu; przebudowa niesie ryzyko nowego wyścigu bez korzyści dla użytkownika. Opisana w I-93 różnica między lambdą `hasDraft` a kolektorem w `SemesterViewModel` nie jest błędem, bo `releaseIfNoDraft()` sprawdza lambdę z `courseFormOpen`. Wspólny kalendarz z najniższym identyfikatorem ma trzy kopie na trzech różnych typach. Zysk wydajności z I-92 punktów 2, 3 i 6 jest niezauważalny przy wielkości planu. I-94 punkty 2 i 3 zmieniają wiele plików bez skutku dla użytkownika. `OccurrenceStatusUi` ma własne nazwy, etykiety i ikony.
-
-## 2026-10-10: Wykonanie poprawek z audytu (I-84 do I-90)
-
-- Wykonanie (agent na zlecenie użytkownika, polecenie „wykonaj wszystkie poprawki z audytu”): ViewModele ekranów są pobierane w celach nawigacji, a w `MainActivity` zostały cztery ViewModele powłoki; `SemesterViewModel` żyje w podgrafie semestru i zbiera `observeSemesterConfiguration`. Dopuszczanie edycji wobec synchronizacji trzyma ViewModel przez `PlanEditSession` zamiast kompozycyjnego `TrackPlanEditing`; wpisany znak trafia do stanu od razu, a odświeżenie przed edycją zachowuje wpisany tekst (regresja znaleziona przy odbiorze: pierwszy znak trafiał na koniec tekstu). Górny pasek deklaruje cel nawigacji (`TopBarState`). Widget i synchronizacja obserwują jeden strumień `PlanChanges`, a własny zapis pobranego planu rozpoznaje skrót planu. Kontrakt kopii zapasowej używa rekordów zamiast encji Room, a sprawdzenie i zastąpienie planu to jedna transakcja `replaceIfCurrent` w `data`. Identyfikatory w domenie i stanie interfejsu są `Long`. Nowe pakiety `settings` i `text`; `ActivePlanSource` w `data`.
-- Decyzje agenta przy planowaniu, zatwierdzone przez użytkownika: komunikaty dat w kreatorze ujednolicone z ekranem semestru („Podaj poprawną datę.”, „Koniec nie może być wcześniejszy od początku.”; zgoda 2026-10-11); semestr zastępczy po usunięciu, imporcie i synchronizacji to semestr obejmujący dziś, a bez takiego najpóźniej zaczynający się; B6 zrobione tylko dla kart (zgoda na te dwie decyzje 2026-10-10) (kropka koloru i znaczniki kalendarza czytają motyw w funkcji `@Composable`).
-- Decyzja użytkownika z 2026-10-10: widget zachowuje wszystkie rozmiary z `FEATURES.md`. Odrzucone: zmniejszenie liczby rozmiarów (druga część G1 z audytu), bo użytkownik woli więcej możliwości dopasowania widgetu niż niewielki zysk wydajności.

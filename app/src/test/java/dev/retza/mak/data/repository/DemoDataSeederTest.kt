@@ -188,6 +188,14 @@ private class RecordingRepository : SemesterRepository, ScheduleRepository {
         activate: Boolean
     ): SetupConfigurationIds = SetupConfigurationIds(0L, 0L, 0L, 0L)
 
+    override suspend fun saveSetupFromSemester(
+        semester: SemesterRecord,
+        calendar: AcademicCalendarRecord,
+        sourceSemesterId: Long,
+        studyProgramIds: List<Long>,
+        activate: Boolean
+    ): SetupFromSemesterResult = error("Demo data does not use the setup wizard")
+
     override suspend fun saveWeekOverride(record: WeekOverrideRecord): Long {
         weekOverrides += record
         return nextId++
@@ -209,6 +217,8 @@ private class RecordingRepository : SemesterRepository, ScheduleRepository {
         classes += record.copy(id = id)
         return id
     }
+
+    override suspend fun saveNewClasses(records: List<ClassRecord>) = records.forEach { saveClass(it) }
 
     override suspend fun deleteClass(id: Long) = Unit
 

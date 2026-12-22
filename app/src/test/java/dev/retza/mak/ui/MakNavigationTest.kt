@@ -11,6 +11,7 @@ class MakNavigationTest {
     fun routeArgumentsPreserveOccurrenceAndEditorContext() {
         assertEquals("occurrence/42/2026-09-19", occurrenceRoute("42:2026-09-19"))
         assertEquals("edit?classId=42&date=2026-09-19", editRoute(42, "2026-09-19"))
+        assertEquals("subject-terms/42", subjectTermsRoute(42))
         assertEquals("edit", newClassRoute())
         assertEquals("edit?date=2026-09-19", newClassRoute(LocalDate.of(2026, 9, 19)))
         assertEquals("semester/7/courses", semesterCoursesRoute("7"))
@@ -23,13 +24,23 @@ class MakNavigationTest {
     fun editorRouteUsesFixedFallbackTitle() {
         assertEquals("Zajęcia", titleForRoute(MakRoutes.Edit))
         assertEquals("Plan", titleForRoute(MakRoutes.Schedule))
+        assertEquals("Terminy przedmiotu", titleForRoute(MakRoutes.SubjectTerms))
+        assertEquals("Dodaj kilka zajęć", titleForRoute(MakRoutes.EditMany))
     }
 
     @Test
-    fun closeEffectAppliesOnlyOnOccurrenceRoute() {
-        assertTrue(shouldCloseOccurrenceDetails(MakRoutes.Occurrence))
-        assertFalse(shouldCloseOccurrenceDetails(MakRoutes.Today))
-        assertFalse(shouldCloseOccurrenceDetails(null))
+    fun severalClassesAreOfferedOnlyForANewClassWithoutADate() {
+        assertTrue(offersSeveralClasses(classId = null, date = null))
+        assertFalse(offersSeveralClasses(classId = null, date = "2026-09-19"))
+        assertFalse(offersSeveralClasses(classId = "42", date = "2026-09-19"))
+    }
+
+    @Test
+    fun onlyDetailsAndTermListAreTermScreens() {
+        assertTrue(isTermScreen(MakRoutes.Occurrence))
+        assertTrue(isTermScreen(MakRoutes.SubjectTerms))
+        assertFalse(isTermScreen(MakRoutes.Today))
+        assertFalse(isTermScreen(null))
     }
 
     @Test

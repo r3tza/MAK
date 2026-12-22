@@ -36,6 +36,11 @@ internal fun openSetup(
     }
 }
 
+/** Pops the wizard without saving it, so the „Plan” tab cannot bring a finished one back. */
+internal fun finishSetup(navController: NavController) {
+    navController.popBackStack(MakRoutes.Today, inclusive = false)
+}
+
 internal fun NavGraphBuilder.setupRoute(
     navController: NavController,
     settingsViewModel: SettingsViewModel
@@ -76,6 +81,11 @@ internal fun NavGraphBuilder.setupRoute(
             showReturnToSettings = settingsState.semesters.isNotEmpty(),
             onAddAnotherProgram = setupViewModel::startAnotherProgram,
             onCalendarModeChanged = setupViewModel::selectCalendarMode,
+            onOpenPreviousPrograms = setupViewModel::openPreviousPrograms,
+            onTogglePreviousProgram = setupViewModel::togglePreviousProgram,
+            onAddPreviousPrograms = setupViewModel::addPreviousPrograms,
+            onDismissPreviousPrograms = setupViewModel::dismissPreviousPrograms,
+            onAddSeveralClasses = setupViewModel::addSeveralClasses,
             modifier = Modifier.fillMaxSize()
         )
     }
@@ -91,13 +101,7 @@ internal fun SetupEffects(
             val route = navController.currentBackStackEntry?.destination?.route
             if (!shouldHandleSetupEffect(route)) return@collect
             when (effect) {
-                SetupEffect.FinishToToday -> {
-                    navController.navigate(MakRoutes.Today) {
-                        popUpTo(MakRoutes.Today) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                }
+                SetupEffect.FinishToToday -> finishSetup(navController)
 
                 SetupEffect.ReturnToSettings -> {
                     if (returnsToSettingsByPop(navController.previousBackStackEntry?.destination?.route)) {
@@ -110,6 +114,8 @@ internal fun SetupEffects(
                 }
 
                 SetupEffect.OpenNewClassEditor -> openClassEditor(navController)
+
+                SetupEffect.OpenClassBatch -> openClassBatch(navController)
             }
         }
     }

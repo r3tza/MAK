@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import dev.retza.mak.data.database.AppDatabase
 import dev.retza.mak.data.entity.AcademicCalendarEntity
 import dev.retza.mak.data.entity.FreeDayEntity
+import dev.retza.mak.data.entity.SemesterEntity
 import dev.retza.mak.data.entity.SemesterProgramEntity
 import dev.retza.mak.domain.Holiday
 import dev.retza.mak.domain.SemesterSpan
@@ -94,7 +95,7 @@ interface SemesterRepository {
     /**
      * Saves the wizard's semester, program, calendar and assignment in one transaction.
      * A new semester becomes active only when [activate] is true; an existing semester keeps
-     * its current activity.
+     * its current activity. Every other calendar of the semester takes the dates and first week of [calendar].
      */
     suspend fun saveSetupConfiguration(
         semester: SemesterRecord,
@@ -102,6 +103,20 @@ interface SemesterRepository {
         calendar: AcademicCalendarRecord,
         activate: Boolean
     ): SetupConfigurationIds
+
+    /**
+     * Saves the wizard's semester and calendar like [saveSetupConfiguration] and assigns programs of
+     * [sourceSemesterId] to it, in one transaction. Programs that shared a calendar there share one here;
+     * the group with the lowest source calendar id gets [calendar], every other group a copy of it.
+     * Nothing else of the source semester is copied.
+     */
+    suspend fun saveSetupFromSemester(
+        semester: SemesterRecord,
+        calendar: AcademicCalendarRecord,
+        sourceSemesterId: Long,
+        studyProgramIds: List<Long>,
+        activate: Boolean
+    ): SetupFromSemesterResult
 
     suspend fun saveWeekOverride(record: WeekOverrideRecord): Long
 
@@ -475,26 +490,11 @@ class RoomSemesterRepository(
         calendar: AcademicCalendarRecord,
         activate: Boolean
     ): SetupConfigurationIds {
-        val semesterEntity = semester.toEntity()
         val programEntity = studyProgram.toEntity()
-        val calendarEntity = calendar.toEntity()
-        require(semesterEntity.name.isNotBlank()) { "Semester name cannot be blank" }
         require(programEntity.name.isNotBlank()) { "Study program name cannot be blank" }
-        require(!calendarEntity.endDate.isBefore(calendarEntity.startDate)) {
-            "Calendar end must not be before its start"
-        }
         return database.withTransaction {
-            val semesterIsActive: Boolean
-            val semesterId = if (semesterEntity.id == 0L) {
-                semesterIsActive = activate
-                if (activate) semesters.clearActive()
-                semesters.insert(semesterEntity.copy(isActive = activate))
-            } else {
-                val existing = requireNotNull(semesters.findById(semesterEntity.id)) { "Semester does not exist" }
-                semesterIsActive = existing.isActive
-                semesters.update(semesterEntity.copy(isActive = existing.isActive))
-                semesterEntity.id
-            }
+            val savedSemester = saveSetupSemester(semester.toEntity(), activate)
+            val semesterId = savedSemester.id
             val studyProgramId = if (programEntity.id == 0L) {
                 studyPrograms.insert(programEntity)
             } else {
@@ -504,15 +504,11 @@ class RoomSemesterRepository(
                 studyPrograms.update(programEntity)
                 programEntity.id
             }
-            val calendarId = if (calendarEntity.id == 0L) {
-                calendars.insert(calendarEntity.copy(semesterId = semesterId))
-            } else {
-                val existing = calendars.findById(calendarEntity.id)
-                require(existing != null && existing.semesterId == semesterId) {
-                    "Calendar does not belong to the semester"
-                }
-                calendars.update(calendarEntity.copy(semesterId = semesterId))
-                calendarEntity.id
+            val savedCalendar = saveSetupCalendar(calendar.toEntity(), semesterId)
+            val calendarId = savedCalendar.id
+            // The wizard has one date range, so programs with separate weeks follow its change too.
+            calendars.getForSemester(semesterId).filter { it.id != calendarId }.forEach { other ->
+                calendars.update(savedCalendar.copy(id = other.id))
             }
             val existingAssignment = semesterPrograms.findByProgram(semesterId, studyProgramId)
             val semesterProgramId = if (existingAssignment == null) {
@@ -536,9 +532,77 @@ class RoomSemesterRepository(
                 studyProgramId,
                 calendarId,
                 semesterProgramId,
-                semesterIsActive
+                savedSemester.isActive
             )
         }
+    }
+
+    override suspend fun saveSetupFromSemester(
+        semester: SemesterRecord,
+        calendar: AcademicCalendarRecord,
+        sourceSemesterId: Long,
+        studyProgramIds: List<Long>,
+        activate: Boolean
+    ): SetupFromSemesterResult {
+        require(studyProgramIds.isNotEmpty()) { "Setup needs at least one study program" }
+        return database.withTransaction {
+            val sourceCalendars = semesterPrograms.getForSemester(sourceSemesterId)
+                .associate { it.studyProgramId to it.academicCalendarId }
+            val programsBySourceCalendar = studyProgramIds.groupBy { id ->
+                requireNotNull(sourceCalendars[id]) { "Study program is not assigned to the source semester" }
+            }
+            val savedSemester = saveSetupSemester(semester.toEntity(), activate)
+            check(semesterPrograms.getForSemester(savedSemester.id).isEmpty()) {
+                "Semester already has study programs"
+            }
+            val mainCalendar = saveSetupCalendar(calendar.toEntity(), savedSemester.id)
+            val mainSourceCalendarId = programsBySourceCalendar.keys.min()
+            for ((sourceCalendarId, programIds) in programsBySourceCalendar) {
+                val calendarId = if (sourceCalendarId == mainSourceCalendarId) {
+                    mainCalendar.id
+                } else {
+                    copyCalendarWithOverrides(mainCalendar)
+                }
+                programIds.forEach { programId ->
+                    semesterPrograms.insert(
+                        SemesterProgramEntity(
+                            semesterId = savedSemester.id,
+                            studyProgramId = programId,
+                            academicCalendarId = calendarId
+                        )
+                    )
+                }
+            }
+            SetupFromSemesterResult(
+                semesterId = savedSemester.id,
+                academicCalendarId = mainCalendar.id,
+                mainCalendarProgramId = programsBySourceCalendar.getValue(mainSourceCalendarId).first(),
+                semesterIsActive = savedSemester.isActive
+            )
+        }
+    }
+
+    /** Inside a transaction: a new semester is active when [activate], an existing one keeps its activity. */
+    private suspend fun saveSetupSemester(semester: SemesterEntity, activate: Boolean): SemesterEntity {
+        require(semester.name.isNotBlank()) { "Semester name cannot be blank" }
+        if (semester.id == 0L) {
+            if (activate) semesters.clearActive()
+            val created = semester.copy(isActive = activate)
+            return created.copy(id = semesters.insert(created))
+        }
+        val existing = requireNotNull(semesters.findById(semester.id)) { "Semester does not exist" }
+        val updated = semester.copy(isActive = existing.isActive)
+        semesters.update(updated)
+        return updated
+    }
+
+    private suspend fun saveSetupCalendar(calendar: AcademicCalendarEntity, semesterId: Long): AcademicCalendarEntity {
+        require(!calendar.endDate.isBefore(calendar.startDate)) { "Calendar end must not be before its start" }
+        val owned = calendar.copy(semesterId = semesterId)
+        if (owned.id == 0L) return owned.copy(id = calendars.insert(owned))
+        require(calendars.findById(owned.id)?.semesterId == semesterId) { "Calendar does not belong to the semester" }
+        calendars.update(owned)
+        return owned
     }
 
     override suspend fun saveWeekOverride(record: WeekOverrideRecord): Long {

@@ -374,6 +374,117 @@ class RoomPersistenceTest {
     }
 
     @Test
+    fun setupFromSemesterGroupsCalendarsLikeTheSourceWithNewDates() = runBlocking {
+        database = openDatabase()
+        val repository = repository()
+        val source = database!!.semesterDao().insert(semester("Zimowy", true))
+        val sharedCalendar = insertCalendar(source)
+        val separateCalendar = insertCalendar(source)
+        val separate = insertProgram("Chemia")
+        val first = insertProgram("Informatyka")
+        val second = insertProgram("Fizyka")
+        insertAssignment(source, separate, separateCalendar)
+        insertAssignment(source, first, sharedCalendar)
+        insertAssignment(source, second, sharedCalendar)
+
+        val result = repository.saveSetupFromSemester(
+            semester = SemesterRecord(name = "Letni", isActive = false),
+            calendar = summerCalendar,
+            sourceSemesterId = source,
+            studyProgramIds = listOf(separate, first, second),
+            activate = false
+        )
+
+        val assigned = database!!.semesterProgramDao().getForSemester(result.semesterId)
+            .associate { it.studyProgramId to it.academicCalendarId }
+        val calendars = database!!.academicCalendarDao().getForSemester(result.semesterId)
+        assertEquals(result.academicCalendarId, assigned[first])
+        assertEquals(result.academicCalendarId, assigned[second])
+        assertEquals(first, result.mainCalendarProgramId)
+        assertEquals(calendars.map { it.id }.toSet(), assigned.values.toSet())
+        assertEquals(result.academicCalendarId, calendars.minOf { it.id })
+        assertEquals(
+            List(2) { Triple(summerCalendar.startDate, summerCalendar.endDate, WeekType.B) },
+            calendars.map { Triple(it.startDate, it.endDate, it.firstWeekType) }
+        )
+    }
+
+    @Test
+    fun setupFromSemesterRollsBackWhenAProgramIsNotInTheSource() = runBlocking {
+        database = openDatabase()
+        val repository = repository()
+        val source = database!!.semesterDao().insert(semester("Zimowy", true))
+        val assigned = insertProgram("Informatyka")
+        insertAssignment(source, assigned, insertCalendar(source))
+        val before = backup().snapshot()
+
+        try {
+            repository.saveSetupFromSemester(
+                semester = SemesterRecord(name = "Letni", isActive = true),
+                calendar = summerCalendar,
+                sourceSemesterId = source,
+                studyProgramIds = listOf(assigned, 999L),
+                activate = true
+            )
+            fail("Expected the setup transaction to fail")
+        } catch (_: IllegalArgumentException) {
+        }
+
+        assertEquals(before, backup().snapshot())
+    }
+
+    @Test
+    fun savingTheSetupAgainMovesSeparateCalendarsToTheNewDates() = runBlocking {
+        database = openDatabase()
+        val repository = repository()
+        val source = database!!.semesterDao().insert(semester("Zimowy", true))
+        val main = insertProgram("Informatyka")
+        val separate = insertProgram("Chemia")
+        val sourceCalendar = insertCalendar(source)
+        insertAssignment(source, main, sourceCalendar)
+        insertAssignment(source, separate, insertCalendar(source))
+        val created = repository.saveSetupFromSemester(
+            semester = SemesterRecord(name = "Letni", isActive = false),
+            calendar = summerCalendar,
+            sourceSemesterId = source,
+            studyProgramIds = listOf(main, separate),
+            activate = false
+        )
+        val assignments = database!!.semesterProgramDao().getForSemester(created.semesterId)
+        val sourceCalendars = database!!.academicCalendarDao().getForSemester(source)
+        val newStart = LocalDate.of(2027, 3, 1)
+        val newEnd = LocalDate.of(2027, 7, 4)
+
+        repository.saveSetupConfiguration(
+            SemesterRecord(id = created.semesterId, name = "Letni", isActive = false),
+            StudyProgramRecord(id = main, name = "Informatyka", color = "#445566"),
+            summerCalendar.copy(
+                id = created.academicCalendarId,
+                semesterId = created.semesterId,
+                startDate = newStart,
+                endDate = newEnd,
+                firstWeekType = DomainWeekType.A
+            ),
+            activate = false
+        )
+
+        assertEquals(
+            List(2) { Triple(newStart, newEnd, WeekType.A) },
+            database!!.academicCalendarDao().getForSemester(created.semesterId)
+                .map { Triple(it.startDate, it.endDate, it.firstWeekType) }
+        )
+        assertEquals(assignments, database!!.semesterProgramDao().getForSemester(created.semesterId))
+        assertEquals(sourceCalendars, database!!.academicCalendarDao().getForSemester(source))
+    }
+
+    private val summerCalendar = AcademicCalendarRecord(
+        semesterId = 0L,
+        startDate = LocalDate.of(2027, 2, 22),
+        endDate = LocalDate.of(2027, 6, 30),
+        firstWeekType = DomainWeekType.B
+    )
+
+    @Test
     fun sharedCalendarsMapLowestCalendarPerSemester() = runBlocking {
         database = openDatabase()
         val repository = repository()
@@ -1090,6 +1201,30 @@ class RoomPersistenceTest {
         assertRejected { scheduleRepository().saveClass(weekly.copy(semesterId = RoomTestPlan.OTHER_SEMESTER, semesterProgramId = otherAssignment)) }
         assertRejected { scheduleRepository().saveOccurrenceNote(note("Kolokwium").copy(semesterId = RoomTestPlan.OTHER_SEMESTER)) }
         assertRejected { scheduleRepository().saveOccurrenceChange(change(ChangeKind.CANCELLED).copy(semesterId = RoomTestPlan.OTHER_SEMESTER)) }
+
+        assertEquals(before.sortedById(), backup().snapshot().sortedById())
+    }
+
+    @Test
+    fun severalNewClassesAreSavedTogether() = runBlocking {
+        openWithTestPlan()
+        val before = planData().classes.size
+        val weekly = database!!.classDao().findById(RoomTestPlan.WEEKLY_CLASS)!!.toRecord().copy(id = 0)
+
+        scheduleRepository().saveNewClasses(listOf(weekly.copy(name = "Algebra"), weekly.copy(name = "Fizyka")))
+
+        val names = planData().classes.map { it.name }
+        assertEquals(before + 2, names.size)
+        assertTrue(names.containsAll(listOf("Algebra", "Fizyka")))
+    }
+
+    @Test
+    fun oneInvalidNewClassSavesNone() = runBlocking {
+        openWithTestPlan()
+        val before = backup().snapshot()
+        val weekly = database!!.classDao().findById(RoomTestPlan.WEEKLY_CLASS)!!.toRecord().copy(id = 0)
+
+        assertRejected { scheduleRepository().saveNewClasses(listOf(weekly.copy(name = "Algebra"), weekly.copy(name = " "))) }
 
         assertEquals(before.sortedById(), backup().snapshot().sortedById())
     }

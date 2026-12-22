@@ -8,4 +8,12 @@ data class SetupConfigurationIds(
     val semesterIsActive: Boolean = true
 )
 
+/** [mainCalendarProgramId] is the first added program that uses the semester's main calendar. */
+data class SetupFromSemesterResult(
+    val semesterId: Long,
+    val academicCalendarId: Long,
+    val mainCalendarProgramId: Long,
+    val semesterIsActive: Boolean
+)
+
 data class SemesterDeletionResult(val activeSemesterId: Long?)

@@ -11,6 +11,7 @@ import androidx.glance.layout.fillMaxWidth
 import androidx.glance.testing.unit.hasContentDescription
 import androidx.glance.testing.unit.hasTestTag
 import androidx.glance.testing.unit.hasText
+import dev.retza.mak.domain.OccurrencePhase
 import org.junit.Test
 
 class MakTodayWidgetCompositionTest {
@@ -98,7 +99,7 @@ class MakTodayWidgetCompositionTest {
                 conflictLabel = null,
                 classNote = "Przeczytać rozdział 4",
                 occurrenceNote = "Przynieść materiały",
-                phase = WidgetOccurrencePhase.Scheduled
+                phase = OccurrencePhase.UPCOMING
             )
             val state = WidgetUiState.Ready(
                 dateLabel = "poniedziałek, 21 września",

@@ -189,7 +189,8 @@ fun MakIconButton(
     label: String,
     icon: ImageVector,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    tint: Color = MaterialTheme.colorScheme.onSurface
 ) {
     var focused by remember { mutableStateOf(false) }
     Box(
@@ -210,7 +211,7 @@ fun MakIconButton(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurface
+            tint = tint
         )
     }
 }
@@ -801,7 +802,8 @@ fun MakChoiceRow(
 }
 
 /**
- * A labelled checkbox row. A disabled row is dimmed and ignores taps; [supportingText] is shown under the label.
+ * A labelled checkbox row. A disabled row is dimmed and ignores taps; [supportingText] is shown under the label
+ * and [leading], for example a color dot, before it.
  */
 @Composable
 fun MakCheckbox(
@@ -810,7 +812,8 @@ fun MakCheckbox(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    supportingText: String? = null
+    supportingText: String? = null,
+    leading: (@Composable () -> Unit)? = null
 ) {
     var focused by remember { mutableStateOf(false) }
     // One toggleable row, so a screen reader announces the label, the supporting text and the state once.
@@ -827,6 +830,7 @@ fun MakCheckbox(
         horizontalArrangement = Arrangement.spacedBy(MakSpacing.sm)
     ) {
         MakCheckboxBox(checked = checked, focused = focused)
+        leading?.invoke()
         if (supportingText == null) {
             Text(label, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
         } else {

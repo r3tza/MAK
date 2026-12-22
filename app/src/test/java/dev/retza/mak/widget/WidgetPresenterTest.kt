@@ -3,6 +3,7 @@ package dev.retza.mak.widget
 import dev.retza.mak.domain.ActivePlanData
 import dev.retza.mak.domain.ActivePlanProvider
 import dev.retza.mak.domain.ClassItem
+import dev.retza.mak.domain.OccurrencePhase
 import dev.retza.mak.domain.PlanDisplaySettings
 import dev.retza.mak.domain.StudyProgram
 import dev.retza.mak.domain.WeekStatus
@@ -156,7 +157,7 @@ class WidgetPresenterTest {
         assertTrue(state.dateLabel.startsWith("Jutro, "))
         assertEquals("Jutro, " + widgetDateLabel(date), state.dateLabel)
         assertEquals(listOf("1:$date", "2:$date"), state.items.map { it.id })
-        assertTrue(state.items.all { it.phase == WidgetOccurrencePhase.Scheduled })
+        assertTrue(state.items.all { it.phase == OccurrencePhase.UPCOMING })
     }
 
     @Test
@@ -271,9 +272,9 @@ class WidgetPresenterTest {
             LocalTime.of(9, 45)
         ) as WidgetUiState.Ready
 
-        assertEquals(WidgetOccurrencePhase.Past, state.items.first { it.id == "1:$date" }.phase)
-        assertEquals(WidgetOccurrencePhase.Current, state.items.first { it.id == "2:$date" }.phase)
-        assertEquals(WidgetOccurrencePhase.Scheduled, state.items.first { it.id == "3:$date" }.phase)
+        assertEquals(OccurrencePhase.PAST, state.items.first { it.id == "1:$date" }.phase)
+        assertEquals(OccurrencePhase.CURRENT, state.items.first { it.id == "2:$date" }.phase)
+        assertEquals(OccurrencePhase.UPCOMING, state.items.first { it.id == "3:$date" }.phase)
     }
 
     @Test

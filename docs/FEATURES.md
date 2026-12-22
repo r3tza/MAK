@@ -26,7 +26,9 @@ Jeśli aplikacja nie ma jeszcze semestru, ekran „Dzisiaj” pokazuje stan pust
 
 Gdy istnieją już globalne kierunki, krok „Dodaj kierunek” w kreatorze pozwala wybrać „Nowy kierunek” albo „Wybierz istniejący”. Wybrany istniejący kierunek zachowuje nazwę i kolor, a kreator nie tworzy jego kopii. Po zapisie kroku wybór kierunku jest zablokowany do końca kreatora, bo zmiana zmieniłaby nazwę współdzielonego kierunku albo zostawiła w semestrze drugie przypisanie; nazwę i kolor kierunku utworzonego w kreatorze nadal można poprawić.
 
-Krok „Dodaj zajęcia” pokazuje kierunki zapisane w semestrze („Kierunek w semestrze” albo „Kierunki w semestrze” z listą nazw) i akcję „Dodaj kolejny kierunek” między dodaniem zajęć a zakończeniem kreatora, także dla semestru nieaktywnego. Akcja otwiera formularz „Dodaj kolejny kierunek” dla tego samego semestru: pusta nazwa, kolor o odcieniu odległym od kierunków już dodanych w kreatorze, wybór „Nowy kierunek” albo „Wybierz istniejący” bez kierunków już przypisanych do semestru oraz sekcja „Tygodnie A/B” z opcjami „Wspólne z pierwszym kierunkiem” (domyślnie, ten sam kalendarz i te same korekty) i „Osobne dla tego kierunku” (własny kalendarz z tymi samymi datami). Zapis używa tych samych operacji co dodanie kierunku w ustawieniach semestru, wraca do kroku „Dodaj zajęcia” i pokazuje „Dodano kierunek”; błąd zostawia formularz z wpisanymi danymi i pokazuje „Nie udało się dodać kierunku.”. „Wstecz” w tym formularzu wraca do kroku „Dodaj zajęcia” bez zapisu. Później kierunki dodaje się na ekranie „Kierunki” w ustawieniach albo w ustawieniach semestru.
+Gdy wcześniejszy semestr ma kierunki, krok „Dodaj kierunek” ma na górze akcję „Użyj kierunków z poprzedniego semestru” (decyzja użytkownika z 2026-12-22, I-115). Poprzedni semestr to ten z kierunkami, który zaczyna się najpóźniej przed datą początku wpisaną w kroku „Utwórz semestr”. Akcja otwiera dialog „Kierunki z semestru „{nazwa}”” z listą kierunków. Wszystkie są zaznaczone, a kierunek z własnym kalendarzem ma pod nazwą „Osobne tygodnie A/B”. „Dodaj {N}” zapisuje semestr razem z zaznaczonymi kierunkami w jednej transakcji i przechodzi do kroku „Dodaj zajęcia”. Kierunki, które miały wspólny kalendarz, mają go też w nowym semestrze. Kierunek z osobnym kalendarzem dostaje osobny, z datami i pierwszym tygodniem nowego semestru. Zajęcia, korekty tygodni, dni wolne i notatki nie są kopiowane. Błąd zapisu zostawia dialog z tym samym wyborem i pokazuje „Nie udało się dodać kierunków.”. Akcji nie ma po zapisaniu kierunku w kreatorze ani w formularzu „Dodaj kolejny kierunek”.
+
+Krok „Dodaj zajęcia” pokazuje kierunki zapisane w semestrze („Kierunek w semestrze” albo „Kierunki w semestrze” z listą nazw), akcję „Dodaj kilka zajęć” (tylko w aktywnym semestrze, I-121) i akcję „Dodaj kolejny kierunek” między dodaniem zajęć a zakończeniem kreatora, także dla semestru nieaktywnego. Akcja otwiera formularz „Dodaj kolejny kierunek” dla tego samego semestru: pusta nazwa, kolor o odcieniu odległym od kierunków już dodanych w kreatorze, wybór „Nowy kierunek” albo „Wybierz istniejący” bez kierunków już przypisanych do semestru oraz sekcja „Tygodnie A/B” z opcjami „Wspólne z pierwszym kierunkiem” (domyślnie, ten sam kalendarz i te same korekty) i „Osobne dla tego kierunku” (własny kalendarz z tymi samymi datami). Zapis używa tych samych operacji co dodanie kierunku w ustawieniach semestru, wraca do kroku „Dodaj zajęcia” i pokazuje „Dodano kierunek”; błąd zostawia formularz z wpisanymi danymi i pokazuje „Nie udało się dodać kierunku.”. „Wstecz” w tym formularzu wraca do kroku „Dodaj zajęcia” bez zapisu. Jeśli Android zakończy proces aplikacji po zapisie semestru, kreator wraca do kroku „Dodaj zajęcia” tego semestru. Później kierunki dodaje się na ekranie „Kierunki” w ustawieniach albo w ustawieniach semestru.
 
 Semestr utworzony w kreatorze staje się aktywny tylko wtedy, gdy dzisiejsza data mieści się w jego kalendarzu albo gdy nie ma aktywnego semestru (`DOMAIN.md`). W przeciwnym razie komunikat po zapisie brzmi „Utworzono semestr i kierunek. Aktywny semestr się nie zmienił.”, a krok „Dodaj zajęcia” pokazuje informację „Semestr zapisany” oraz akcje „Ustaw jako aktywny i dodaj zajęcia”, „Zakończ” (powrót do ustawień) i „Wstecz”. Formularz zajęć zapisuje do aktywnego semestru, więc kreator nie otwiera go dla semestru nieaktywnego.
 
@@ -153,7 +155,7 @@ Kalendarz pokazuje wynik `ScheduleResolver`, dlatego musi być zgodny z ekranem 
 
 ## Dodawanie i edycja zajęć
 
-W szczegółach terminu zajęć cyklicznych „Zmień termin” otwiera dialog „Zakres edycji”. „Tylko ten termin” otwiera dialog edycji wystąpienia. „Od wybranej daty” otwiera formularz zajęć z podaną datą graniczną i zachowuje wcześniejsze terminy. „Cała seria” otwiera formularz dla całego wybranego wpisu, także gdy jest częścią wcześniejszego podziału. Po zapisaniu edycji od daty aplikacja wraca do listy planu.
+W szczegółach terminu zajęć cyklicznych „Zmień termin” otwiera dialog „Zakres edycji”. „Tylko ten termin” otwiera dialog edycji wystąpienia. „Od wybranej daty” otwiera formularz zajęć z podaną datą graniczną i zachowuje wcześniejsze terminy. „Cała seria” otwiera formularz dla całego wybranego wpisu, także gdy jest częścią wcześniejszego podziału. Po zapisaniu edycji od daty aplikacja zamyka formularz, szczegóły terminu i ekran „Terminy przedmiotu” i wraca do ekranu, z którego je otwarto („Plan” albo „Dzisiaj”). Tak samo działa zapis całej serii albo zajęć jednorazowych, który usunął otwarty termin. Jeśli termin został, aplikacja wraca do jego szczegółów.
 
 Dla zmienionych, przeniesionych i odwołanych terminów dialog zakresu jest dostępny w menu „Edytuj zajęcia”, a akcją główną pozostaje „Przywróć termin”. Gdy termin jest przeniesiony, dialog pokazuje datę z planu jako granicę edycji. Przy odwołanym terminie dostępne są oba zakresy serii. W przypadku zajęć jednorazowych „Edytuj zajęcia” od razu otwiera formularz (I-114).
 
@@ -197,6 +199,37 @@ Plan pobrany z Dysku Google nie zastępuje danych, dopóki otwarty jest formular
 Po usunięciu zajęć aplikacja powinna wymagać potwierdzenia. Edycja i usuwanie muszą aktualizować widget.
 
 Wyjście z formularza bez zapisu (systemowy gest wstecz, strzałka w górnym pasku albo „Anuluj”) poprzedza dialog „Odrzucić zmiany?” z treścią „Wpisane dane nie zostaną zapisane.” i akcjami „Anuluj” oraz „Odrzuć” w kolorze błędu, tylko gdy któreś pole po pominięciu spacji na początku i końcu różni się od stanu z chwili otwarcia formularza. Stanem otwarcia jest pusty formularz, formularz z datą wybraną w kalendarzu albo dane edytowanych zajęć, więc samo otwarcie i wyjście, wpisanie samych spacji ani powrót do pierwotnej wartości nie wywołują dialogu. Ta sama reguła dotyczy dialogu „Edytuj ten termin” w szczegółach terminu: zamknięcie gestem wstecz albo dotknięciem poza dialogiem pyta, gdy data, godziny albo sala różnią się od wartości z chwili otwarcia, a „Anuluj” zamyka dialog bez pytania (decyzja użytkownika z 2026-10-14, I-102).
+
+### Dodawanie kilku zajęć
+
+Ekran „Dodaj kilka zajęć” służy do przepisania harmonogramu, na przykład z PDF (decyzja użytkownika z 2026-12-22, I-121). Otwiera go akcja „Dodaj kilka zajęć” w formularzu „Dodaj zajęcia” otwartym bez daty oraz w kroku „Dodaj zajęcia” kreatora dla aktywnego semestru.
+
+- na górze są „Kierunek” i „Powtarzanie”; zachowują wartość dla następnych zajęć, a każde zajęcia na liście pamiętają wartości, z którymi je dodano;
+- formularz ma pola: nazwa, typ, dzień tygodnia albo „Data zajęć”, „Od”, „Do” i „Sala”, a pod „więcej opcji” prowadzącego, budynek i grupę; reguły i komunikaty błędów są takie same jak w formularzu zajęć;
+- „Egzamin” i „Zaliczenie” trafiają na listę jako jednorazowe bez zmiany pola „Powtarzanie”, a pod tym polem jest wtedy tekst „{typ} będzie zajęciami jednorazowymi.”;
+- „Dodaj do listy” czyści nazwę, godziny, salę i pola dodatkowe, zostawia typ oraz dzień i ustawia kursor w nazwie;
+- lista „Do zapisania ({N})” pod formularzem jest podglądem: najpierw zajęcia cykliczne od poniedziałku do niedzieli, potem jednorazowe według daty; dotknięcie wiersza wczytuje go do formularza z akcjami „Zapisz zmiany” i „Anuluj edycję”, a ikona kosza usuwa go po potwierdzeniu;
+- „Zapisz {N} zajęć” zapisuje wszystko w jednej transakcji albo nic; błąd zostawia listę i pokazuje „Nie udało się zapisać zajęć.”;
+- jeśli w formularzu są wpisane, niedodane zajęcia, zapis poprzedza dialog „W formularzu są niedodane zajęcia” z akcjami „Wróć” i „Zapisz bez nich”;
+- wyjście z niepustą listą albo wpisanymi danymi pokazuje „Odrzucić zmiany?”;
+- lista i formularz przetrwają obrót ekranu i zamknięcie aplikacji przez system, bo użytkownik przełącza się do pliku z planem;
+- po zapisie aplikacja wraca do ekranu sprzed formularza zajęć albo do kreatora; formularz „Dodaj zajęcia” z wpisanymi danymi zostaje otwarty.
+
+## Terminy przedmiotu
+
+W szczegółach terminu, między danymi a notatkami, akcja „Wszystkie terminy” otwiera ekran „Terminy przedmiotu” (decyzja użytkownika z 2026-12-22, I-120). Ekran pokazuje wszystkie terminy przedmiotu w aktywnym semestrze (`DOMAIN.md`, „Przedmiot”).
+
+- nagłówek nad listą nie przewija się: nazwa przedmiotu, kierunek w swoim kolorze, pasek minionych terminów, „Pozostałe terminy: {N} z {M}” i pole „Typ” z opcją „Wszystkie”; pola nie ma, gdy przedmiot ma jeden typ zajęć;
+- liczby i pasek dotyczą wybranego typu i pomijają odwołane terminy; termin należy do pozostałych do swojego końca; gdy wszystkie terminy są odwołane, paska nie ma; czytnik ekranu pomija pasek, bo to samo mówią liczby;
+- terminy są pogrupowane pod nagłówkami miesięcy; nagłówek bieżącego miesiąca listy zostaje u góry podczas przewijania, bo wiersz podaje tylko dzień;
+- wiersz ma po lewej kolumnę daty z numerem dnia i skrótem dnia tygodnia, a po prawej godziny, typ (tylko przy „Wszystkie”), salę oraz ikonę i nazwę stanu; przeniesiony termin podaje też pierwotną datę (wariant A, decyzja użytkownika z 2026-12-22);
+- najbliższy termin, który nie jest odwołany, ma neutralne tło i podpis „Najbliższy termin”, a podczas zajęć „Teraz”; czytnik ekranu czyta ten podpis na początku;
+- minione terminy mają przygaszony tekst, a czytnik ekranu czyta przy nich „minione”;
+- lista otwiera się na najbliższym terminie, który nie minął i nie jest odwołany, a gdy wszystkie minęły, na końcu; powrót ze szczegółów zachowuje miejsce na liście;
+- dotknięcie wiersza otwiera szczegóły terminu; „Wszystkie terminy” w szczegółach otwartych z listy wraca do tej listy;
+- jeśli termin, od którego otwarto listę, przestał istnieć, gdy zasłaniał go inny ekran, „Wstecz” z listy pomija jego szczegóły;
+- terminów cyklicznych z dni wolnych nie ma na liście, bo nie ma ich w planie;
+- przedmiot bez terminów pokazuje „Ten przedmiot nie ma już terminów w planie.”.
 
 ## Widget
 
@@ -281,7 +314,7 @@ Zmiana ma poprawić hierarchię i atrakcyjność widgetu bez zwiększania liczby
 5. Rozdzielić kierunek od lokalizacji. W pierwszym wierszu metadanych pokazać kierunek, w następnym najważniejszą lokalizację. Prowadzącego pokazywać tylko w wariantach, w których mieści się bez wypierania czasu, nazwy, kierunku, sali lub kolizji.
 6. Zmniejszyć wizualny ciężar kolizji przy zajęciach. Zamiast dużego bloku użyć jasnego pomarańczowego tła ostrzegawczego z cienkim pomarańczowym paskiem, w tych samych kolorach co wiersz kolizji na karcie w aplikacji, i jednej linii „Kolizja {zakres}” albo „Kolizje: {zakresy}”, a przy kolizji bez nakładania „Bez przerwy o {godzina}” albo „Przerwa {N} min o {godzina}” (I-80). Kolor błędu nie występuje, bo kolizja nie jest winą użytkownika (`ARCHITECTURE.md`). Widget nie pokazuje nazwy drugich zajęć, bo ma mało miejsca; nazwę pokazują karta i szczegóły terminu w aplikacji (decyzja użytkownika z 2026-09-28). Zakres musi pozostać dostępny bez polegania na kolorze.
 7. Separator renderować wyłącznie między zajęciami. Wewnątrz wpisu budować hierarchię przez odstępy, wagę tekstu i role kolorów.
-8. Wiersz aktualnie trwającego wystąpienia pokazuje „Teraz” i poziomy gradient koloru kierunku. Wspólna reguła czasu sprawdza datę wystąpienia, początek włącznie, koniec wyłącznie i pomija odwołane terminy. Nie wyróżniać najbliższych przyszłych zajęć. Zakończone zajęcia można lekko przygasić. Stan wynika z czasu wstrzykniętego `Clock` przy odświeżeniu; alarm widgetu odświeża go na granicach zajęć (`nextCurrentStateChange`).
+8. Wiersz aktualnie trwającego wystąpienia pokazuje „Teraz” i poziomy gradient koloru kierunku. Wspólna reguła czasu sprawdza datę wystąpienia, początek włącznie, koniec wyłącznie i pomija odwołane terminy. Nie wyróżniać najbliższych przyszłych zajęć. Zakończone zajęcia można lekko przygasić. Stan wynika z czasu wstrzykniętego `Clock` przy odświeżeniu; alarm widgetu odświeża go na granicach zajęć (`nextPlanRefresh`).
 9. Zachować role kolorów: kolor kierunku dla gradientu, osi czasu i nazwy kierunku, pomarańczowy kolor ostrzeżenia dla alertu kolizji, taki sam jak na karcie zajęć w aplikacji, i czerwony dla liczby kolizji w nagłówku (decyzja użytkownika z 2026-09-28, `ARCHITECTURE.md`), niebieski lub indygo dla tygodnia A/B oraz neutralny dla godzin, lokalizacji, prowadzącego i zakończonych zajęć.
 10. Dla każdego progu rozmiaru ustalić jawnie widoczne metadane, maksymalną liczbę linii oraz obecność stanu „Teraz”. Nie polegać na przypadkowym przycinaniu przez `RemoteViews`.
 

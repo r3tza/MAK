@@ -98,6 +98,10 @@ Model notatki do konkretnego wystąpienia `OccurrenceNote` zawiera:
 
 Notatka należy do terminu, nie do dnia w kalendarzu. Przeniesienie, zmiana, odwołanie i przywrócenie terminu nie zmieniają notatki: po przeniesieniu jest widoczna przy terminie w nowej dacie, po odwołaniu pozostaje zapisana i wraca po przywróceniu. W bazie obowiązuje najwyżej jedna notatka do danego wystąpienia zajęć. Notatka do zajęć jest przechowywana przy `ClassEntity`, a `OccurrenceNote` pozostaje osobną tabelą, aby zmiana jednej daty nie modyfikowała pozostałych wystąpień.
 
+## Przedmiot
+
+Przedmiot to wszystkie zajęcia o tej samej nazwie w tym samym kierunku semestru. Porównanie nazw pomija wielkość liter oraz spacje na początku i końcu. Należą do niego wszystkie typy zajęć, części serii podzielonej „Od wybranej daty” i terminy jednorazowe. Terminy przedmiotu wyznacza `ScheduleResolver`, razem z odwołanymi i z terminami przeniesionymi poza kalendarz kierunku (I-120). Przedmiot nie jest osobnym rekordem w bazie.
+
 ## Zmiany pojedynczych wystąpień
 
 Stały wpis tygodniowy nie wystarcza do obsługi odwołanych i przeniesionych zajęć. Model `OccurrenceChange` opisuje zmianę jednego terminu zajęć cyklicznych:

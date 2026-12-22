@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
@@ -74,17 +75,9 @@ fun MakApp(
     val showBack = currentRoute != null && !isRoot && !isSetupRoute(currentRoute)
     val navigationLayout = makNavigationLayout(LocalMakWidthClass.current, isRoot)
 
-    fun openRoot(route: String) {
-        navController.navigate(route) {
-            popUpTo(MakRoutes.Today) { saveState = true }
-            launchSingleTop = true
-            restoreState = true
-        }
-    }
-
     fun navigateBack() {
         if (!navController.popBackStack()) {
-            openRoot(MakRoutes.Today)
+            openRoot(navController, MakRoutes.Today)
         }
     }
 
@@ -107,13 +100,13 @@ fun MakApp(
     }
 
     LaunchedEffect(openTodayRequests, navController) {
-        openTodayRequests.collect { openRoot(MakRoutes.Today) }
+        openTodayRequests.collect { openRoot(navController, MakRoutes.Today) }
     }
 
     LaunchedEffect(openPlanRequests, navController) {
         openPlanRequests.collect { date ->
             pendingPlanDate = date
-            openRoot(MakRoutes.Schedule)
+            openRoot(navController, MakRoutes.Schedule)
         }
     }
 
@@ -161,8 +154,8 @@ fun MakApp(
                     todaySelected = currentRoute == MakRoutes.Today,
                     planSelected = currentRoute == MakRoutes.Schedule,
                     addSelected = false,
-                    onToday = { openRoot(MakRoutes.Today) },
-                    onPlan = { openRoot(MakRoutes.Schedule) },
+                    onToday = { openRoot(navController, MakRoutes.Today) },
+                    onPlan = { openRoot(navController, MakRoutes.Schedule) },
                     onAdd = onAddClass
                 )
             }
@@ -177,8 +170,8 @@ fun MakApp(
                 MakNavRail(
                     todaySelected = currentRoute == MakRoutes.Today,
                     planSelected = currentRoute == MakRoutes.Schedule,
-                    onToday = { openRoot(MakRoutes.Today) },
-                    onPlan = { openRoot(MakRoutes.Schedule) },
+                    onToday = { openRoot(navController, MakRoutes.Today) },
+                    onPlan = { openRoot(navController, MakRoutes.Schedule) },
                     onAdd = onAddClass
                 )
             }
@@ -215,10 +208,16 @@ fun MakApp(
                     onBack = ::navigateBack,
                     topBar = topBarState
                 )
+                classBatchRoute(
+                    navController = navController,
+                    onBack = ::navigateBack,
+                    topBar = topBarState
+                )
                 occurrenceDetailsRoute(
                     navController = navController,
                     topBar = topBarState
                 )
+                subjectTermsRoute(onOpenOccurrence = openOccurrenceById)
                 semesterRoutes(
                     navController = navController
                 )
@@ -250,6 +249,15 @@ fun MakApp(
                 )
             }
         }
+    }
+}
+
+/** Switches to the „Dzisiaj” or „Plan” tab and keeps what was open in the other one. */
+internal fun openRoot(navController: NavController, route: String) {
+    navController.navigate(route) {
+        popUpTo(MakRoutes.Today) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
     }
 }
 

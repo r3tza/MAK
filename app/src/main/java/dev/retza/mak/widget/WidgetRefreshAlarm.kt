@@ -16,20 +16,20 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** Plans the next widget update: a class start or end, the switch to tomorrow, or midnight. */
-fun interface WidgetDaySwitchScheduler {
+fun interface WidgetRefreshScheduler {
     fun schedule(at: LocalDateTime)
 }
 
-class AlarmWidgetDaySwitchScheduler(
+class AlarmWidgetRefreshScheduler(
     private val context: Context,
     private val clock: Clock
-) : WidgetDaySwitchScheduler {
+) : WidgetRefreshScheduler {
     override fun schedule(at: LocalDateTime) {
         val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
         val pending = PendingIntent.getBroadcast(
             context,
-            WIDGET_DAY_SWITCH_REQUEST_CODE,
-            Intent(context, WidgetDaySwitchReceiver::class.java),
+            WIDGET_REFRESH_REQUEST_CODE,
+            Intent(context, WidgetRefreshAlarmReceiver::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         // Inexact and without waking the phone: the widget is only seen on a lit screen.
@@ -47,7 +47,7 @@ object WidgetTimeTicks {
     }
 }
 
-class WidgetDaySwitchReceiver : BroadcastReceiver() {
+class WidgetRefreshAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val result = goAsync()
         CoroutineScope(Dispatchers.Default).launch {
@@ -61,4 +61,4 @@ class WidgetDaySwitchReceiver : BroadcastReceiver() {
     }
 }
 
-private const val WIDGET_DAY_SWITCH_REQUEST_CODE = 7311
+private const val WIDGET_REFRESH_REQUEST_CODE = 7311

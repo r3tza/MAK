@@ -5,25 +5,32 @@ import java.time.LocalDate
 import java.time.LocalTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OccurrenceTimeTest {
     private val date = LocalDate.of(2026, 11, 11)
+    private val midnight = date.plusDays(1).atStartOfDay()
     private val occurrence = occurrence(date)
 
     @Test
-    fun includesStartAndExcludesEnd() {
-        assertFalse(occurrence.isOccurrenceCurrent(date.atTime(8, 59)))
-        assertTrue(occurrence.isOccurrenceCurrent(date.atTime(9, 0)))
-        assertTrue(occurrence.isOccurrenceCurrent(date.atTime(9, 59, 59)))
-        assertFalse(occurrence.isOccurrenceCurrent(date.atTime(10, 0)))
+    fun phaseIncludesStartAndExcludesEnd() {
+        assertEquals(OccurrencePhase.UPCOMING, occurrence.phaseAt(date.atTime(8, 59)))
+        assertEquals(OccurrencePhase.CURRENT, occurrence.phaseAt(date.atTime(9, 0)))
+        assertEquals(OccurrencePhase.CURRENT, occurrence.phaseAt(date.atTime(9, 59, 59)))
+        assertEquals(OccurrencePhase.PAST, occurrence.phaseAt(date.atTime(10, 0)))
     }
 
     @Test
-    fun occurrenceOnAnotherDateIsNotCurrent() {
-        assertFalse(occurrence.isOccurrenceCurrent(date.plusDays(1).atTime(9, 30)))
+    fun occurrenceOnAnEarlierDateIsPastAtAnyHour() {
+        assertEquals(OccurrencePhase.PAST, occurrence.phaseAt(date.plusDays(1).atTime(8, 0)))
+        assertEquals(OccurrencePhase.PAST, occurrence.phaseAt(date.plusDays(1).atTime(9, 30)))
+    }
+
+    @Test
+    fun occurrenceOnALaterDateIsUpcomingAtAnyHour() {
+        assertEquals(OccurrencePhase.UPCOMING, occurrence.phaseAt(date.minusDays(1).atTime(9, 30)))
+        assertEquals(OccurrencePhase.UPCOMING, occurrence.phaseAt(date.minusDays(1).atTime(11, 0)))
     }
 
     @Test
@@ -41,8 +48,8 @@ class OccurrenceTimeTest {
             originalDate = date,
             occurrenceChange = OccurrenceChange(8, 1, date, OccurrenceChangeKind.MODIFIED, targetDate = date.plusDays(1))
         )
-        assertFalse(moved.isOccurrenceCurrent(date.atTime(9, 30)))
-        assertTrue(moved.isOccurrenceCurrent(date.plusDays(1).atTime(9, 30)))
+        assertEquals(OccurrencePhase.UPCOMING, moved.phaseAt(date.atTime(9, 30)))
+        assertEquals(OccurrencePhase.CURRENT, moved.phaseAt(date.plusDays(1).atTime(9, 30)))
     }
 
     @Test
@@ -58,17 +65,41 @@ class OccurrenceTimeTest {
     }
 
     @Test
-    fun nextChangeIsTheNearestStartOrEndLaterToday() {
+    fun nextRefreshIsTheNearestClassStartOrEnd() {
+        assertEquals(date.atTime(9, 0), nextPlanRefresh(date.atTime(7, 30), listOf(occurrence), true))
+        assertEquals(date.atTime(10, 0), nextPlanRefresh(date.atTime(9, 0), listOf(occurrence), true))
+    }
+
+    @Test
+    fun cancelledClassDoesNotPlanARefresh() {
         val cancelled = occurrence.copy(
             startTime = LocalTime.of(8, 0),
             occurrenceChange = OccurrenceChange(7, 1, date, OccurrenceChangeKind.CANCELLED)
         )
-        val tomorrow = occurrence(date.plusDays(1))
-        val occurrences = listOf(cancelled, occurrence, tomorrow)
 
-        assertEquals(date.atTime(9, 0), nextCurrentStateChange(occurrences, date.atTime(7, 30)))
-        assertEquals(date.atTime(10, 0), nextCurrentStateChange(occurrences, date.atTime(9, 0)))
-        assertNull(nextCurrentStateChange(occurrences, date.atTime(10, 0)))
+        assertEquals(date.atTime(9, 0), nextPlanRefresh(date.atTime(7, 30), listOf(cancelled, occurrence), true))
+    }
+
+    @Test
+    fun nextRefreshAfterTheLastClassIsTheSwitchToTomorrow() {
+        assertEquals(date.atTime(12, 0), nextPlanRefresh(date.atTime(10, 0), listOf(occurrence), true))
+    }
+
+    @Test
+    fun nextRefreshIsMidnightOnceTomorrowIsShown() {
+        assertEquals(midnight, nextPlanRefresh(date.atTime(12, 0), listOf(occurrence), true))
+    }
+
+    @Test
+    fun nextRefreshAfterTheLastClassIsMidnightWhenTheSwitchIsOff() {
+        assertEquals(midnight, nextPlanRefresh(date.atTime(10, 0), listOf(occurrence), false))
+    }
+
+    @Test
+    fun nextRefreshAfterAClassTooLateForTheSwitchIsMidnight() {
+        val late = occurrence.copy(startTime = LocalTime.of(20, 0), endTime = LocalTime.of(22, 0))
+
+        assertEquals(midnight, nextPlanRefresh(date.atTime(22, 0), listOf(late), true))
     }
 
     private fun occurrence(date: LocalDate) = PlannedOccurrence(

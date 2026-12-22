@@ -4,6 +4,7 @@ import dev.retza.mak.data.entity.FreeDayEntity
 import dev.retza.mak.data.entity.StudyProgramEntity
 import dev.retza.mak.domain.ActivePlanProvider
 import dev.retza.mak.domain.PlanDisplaySettings
+import dev.retza.mak.ui.CurrentMoment
 import dev.retza.mak.ui.FakeRepository
 import dev.retza.mak.ui.MainDispatcherRule
 import dev.retza.mak.ui.activePlanSource
@@ -56,16 +57,17 @@ class TodayViewModelTest {
     }
 
     @Test
-    fun refreshTodayUpdatesTheDate() = runTest(mainDispatcher) {
+    fun newDayUpdatesTheDate() = runTest(mainDispatcher) {
         val repository = FakeRepository()
         val clock = MutableClock(Instant.parse("2026-09-21T08:00:00Z"), zone)
-        val viewModel = todayViewModel(repository, clock = clock)
+        val currentMoment = CurrentMoment(clock)
+        val viewModel = todayViewModel(repository, currentMoment = currentMoment)
         backgroundScope.launch { viewModel.today.collect {} }
         advanceUntilIdle()
         assertEquals("Poniedziałek, 21 września", viewModel.today.value.dateLabel)
 
         clock.advanceTo(Instant.parse("2026-09-22T08:00:00Z"))
-        viewModel.refreshToday()
+        currentMoment.refresh()
         advanceUntilIdle()
 
         assertEquals("Wtorek, 22 września", viewModel.today.value.dateLabel)
@@ -75,13 +77,14 @@ class TodayViewModelTest {
     fun currentOccurrenceUpdatesOnRefreshAndStopsAtItsEnd() = runTest(mainDispatcher) {
         val repository = FakeRepository()
         val clock = MutableClock(Instant.parse("2026-09-21T07:30:00Z"), zone)
-        val viewModel = todayViewModel(repository, clock = clock)
+        val currentMoment = CurrentMoment(clock)
+        val viewModel = todayViewModel(repository, currentMoment = currentMoment)
         backgroundScope.launch { viewModel.today.collect {} }
         advanceUntilIdle()
 
         assertTrue(viewModel.today.value.items.single().isCurrent)
         clock.advanceTo(Instant.parse("2026-09-21T08:30:00Z"))
-        viewModel.refreshToday()
+        currentMoment.refresh()
         advanceUntilIdle()
 
         assertFalse(viewModel.today.value.items.single().isCurrent)
@@ -206,7 +209,8 @@ class TodayViewModelTest {
             dayOfWeek = DayOfWeek.TUESDAY
         )
         val clock = MutableClock(Instant.parse("2026-09-21T08:00:00Z"), zone)
-        val viewModel = todayViewModel(repository, clock = clock)
+        val currentMoment = CurrentMoment(clock)
+        val viewModel = todayViewModel(repository, currentMoment = currentMoment)
         backgroundScope.launch { viewModel.today.collect {} }
         advanceUntilIdle()
         assertEquals("Poniedziałek, 21 września", viewModel.today.value.dateLabel)
@@ -214,7 +218,7 @@ class TodayViewModelTest {
 
         // 13:00 in Warsaw is after 12:30, two hours after the Monday class ends at 10:30.
         clock.advanceTo(Instant.parse("2026-09-21T11:00:00Z"))
-        viewModel.refreshToday()
+        currentMoment.refresh()
         advanceUntilIdle()
 
         val state = viewModel.today.value
@@ -229,8 +233,8 @@ class TodayViewModelTest {
         val repository = FakeRepository()
         val preferences = InMemorySettingsPreferences()
         preferences.setShowTomorrowInEvening(false)
-        val clock = MutableClock(Instant.parse("2026-09-21T11:00:00Z"), zone)
-        val viewModel = todayViewModel(repository, clock = clock, preferences = preferences)
+        val clock = Clock.fixed(Instant.parse("2026-09-21T11:00:00Z"), zone)
+        val viewModel = todayViewModel(repository, currentMoment = CurrentMoment(clock), preferences = preferences)
         backgroundScope.launch { viewModel.today.collect {} }
         advanceUntilIdle()
 
@@ -241,11 +245,11 @@ class TodayViewModelTest {
 
     private fun todayViewModel(
         repository: FakeRepository,
-        clock: Clock = Clock.fixed(Instant.parse("2026-09-21T08:00:00Z"), zone),
+        currentMoment: CurrentMoment = CurrentMoment(Clock.fixed(Instant.parse("2026-09-21T08:00:00Z"), zone)),
         preferences: InMemorySettingsPreferences = InMemorySettingsPreferences()
     ) = TodayViewModel(
         activePlanSource(repository, preferences),
-        clock,
+        currentMoment,
         ActivePlanProvider()
     )
 }

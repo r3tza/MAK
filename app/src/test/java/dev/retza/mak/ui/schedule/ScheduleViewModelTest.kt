@@ -7,6 +7,7 @@ import dev.retza.mak.data.entity.WeekOverrideEntity
 import dev.retza.mak.data.entity.WeekOverrideScope
 import dev.retza.mak.data.entity.WeekType
 import dev.retza.mak.domain.ActivePlanProvider
+import dev.retza.mak.ui.CurrentMoment
 import dev.retza.mak.ui.FakeRepository
 import dev.retza.mak.ui.FakeSemesterRepository
 import dev.retza.mak.ui.MainDispatcherRule
@@ -47,12 +48,12 @@ class ScheduleViewModelTest {
 
     private fun viewModel(
         repository: FakeRepository,
-        clock: Clock = this.clock,
+        currentMoment: CurrentMoment = CurrentMoment(clock),
         preferences: InMemorySettingsPreferences = InMemorySettingsPreferences()
     ) = ScheduleViewModel(
         FakeSemesterRepository(repository),
         activePlanSource(repository, preferences),
-        clock,
+        currentMoment,
         ActivePlanProvider(),
         feedbackSink = object : FeedbackSink {
             override fun publish(feedback: UiFeedback) {
@@ -62,15 +63,16 @@ class ScheduleViewModelTest {
     )
 
     @Test
-    fun refreshTodayMovesUnchangedSelectionToNewDay() = runTest(mainDispatcher) {
+    fun newDayMovesUnchangedSelectionToNewDay() = runTest(mainDispatcher) {
         val clock = MutableClock(Instant.parse("2026-09-27T20:00:00Z"))
-        val viewModel = viewModel(FakeRepository(), clock)
+        val currentMoment = CurrentMoment(clock)
+        val viewModel = viewModel(FakeRepository(), currentMoment)
         backgroundScope.launch { viewModel.schedule.collect {} }
         advanceUntilIdle()
         val sundayWeek = viewModel.schedule.value.weekRangeLabel
 
         clock.now = Instant.parse("2026-09-28T06:00:00Z")
-        viewModel.refreshToday()
+        currentMoment.refresh()
         advanceUntilIdle()
 
         assertTrue(viewModel.schedule.value.weekRangeLabel != sundayWeek)
@@ -78,9 +80,10 @@ class ScheduleViewModelTest {
     }
 
     @Test
-    fun refreshTodayKeepsWeekChosenByUser() = runTest(mainDispatcher) {
+    fun newDayKeepsWeekChosenByUser() = runTest(mainDispatcher) {
         val clock = MutableClock(Instant.parse("2026-09-27T20:00:00Z"))
-        val viewModel = viewModel(FakeRepository(), clock)
+        val currentMoment = CurrentMoment(clock)
+        val viewModel = viewModel(FakeRepository(), currentMoment)
         backgroundScope.launch { viewModel.schedule.collect {} }
         advanceUntilIdle()
         viewModel.changeWeek(2)
@@ -88,7 +91,7 @@ class ScheduleViewModelTest {
         val chosenWeek = viewModel.schedule.value.weekRangeLabel
 
         clock.now = Instant.parse("2026-09-28T06:00:00Z")
-        viewModel.refreshToday()
+        currentMoment.refresh()
         advanceUntilIdle()
 
         assertEquals(chosenWeek, viewModel.schedule.value.weekRangeLabel)
@@ -97,6 +100,7 @@ class ScheduleViewModelTest {
     @Test
     fun currentOccurrenceRefreshesAndSelectedOtherDayHasNoCurrentClass() = runTest(mainDispatcher) {
         val clock = MutableClock(Instant.parse("2026-09-21T07:30:00Z"))
+        val currentMoment = CurrentMoment(clock)
         val repository = FakeRepository()
         repository.classes += repository.classes.first().copy(
             id = 2L,
@@ -105,7 +109,7 @@ class ScheduleViewModelTest {
             recurrence = dev.retza.mak.data.entity.Recurrence.ONCE,
             date = LocalDate.of(2026, 9, 22)
         )
-        val viewModel = viewModel(repository, clock)
+        val viewModel = viewModel(repository, currentMoment)
         backgroundScope.launch { viewModel.schedule.collect {} }
         advanceUntilIdle()
         assertTrue(viewModel.schedule.value.items.single().isCurrent)
@@ -117,7 +121,7 @@ class ScheduleViewModelTest {
 
         viewModel.selectDay("2026-09-21")
         clock.now = Instant.parse("2026-09-21T08:30:00Z")
-        viewModel.refreshToday()
+        currentMoment.refresh()
         advanceUntilIdle()
         assertFalse(viewModel.schedule.value.items.single().isCurrent)
     }

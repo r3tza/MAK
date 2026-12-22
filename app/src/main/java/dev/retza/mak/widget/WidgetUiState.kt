@@ -1,5 +1,7 @@
 package dev.retza.mak.widget
 
+import dev.retza.mak.domain.OccurrencePhase
+
 sealed interface WidgetUiState {
     val dateLabel: String
 
@@ -45,12 +47,6 @@ sealed interface WidgetUiState {
     ) : WidgetUiState
 }
 
-enum class WidgetOccurrencePhase {
-    Past,
-    Current,
-    Scheduled
-}
-
 data class WidgetOccurrenceUi(
     val id: String,
     val startTime: String,
@@ -63,5 +59,5 @@ data class WidgetOccurrenceUi(
     val conflictLabel: String? = null,
     val classNote: String? = null,
     val occurrenceNote: String? = null,
-    val phase: WidgetOccurrencePhase = WidgetOccurrencePhase.Scheduled
+    val phase: OccurrencePhase = OccurrencePhase.UPCOMING
 )

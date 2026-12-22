@@ -10,6 +10,7 @@ import dev.retza.mak.data.repository.SemesterProgramRecord
 import dev.retza.mak.data.repository.SemesterRecord
 import dev.retza.mak.data.repository.SemesterRepository
 import dev.retza.mak.data.repository.SetupConfigurationIds
+import dev.retza.mak.data.repository.SetupFromSemesterResult
 import dev.retza.mak.data.repository.StudyProgramRecord
 import dev.retza.mak.data.repository.WeekOverrideRecord
 import dev.retza.mak.data.repository.toEntity
@@ -244,6 +245,22 @@ internal class FakeSemesterRepository(
             semester.toEntity(),
             studyProgram.toEntity(),
             calendar.toEntity(),
+            activate
+        )
+    }
+
+    override suspend fun saveSetupFromSemester(
+        semester: SemesterRecord,
+        calendar: AcademicCalendarRecord,
+        sourceSemesterId: Long,
+        studyProgramIds: List<Long>,
+        activate: Boolean
+    ): SetupFromSemesterResult = written {
+        delegate.saveSetupFromSemester(
+            semester.toEntity(),
+            calendar.toEntity(),
+            sourceSemesterId,
+            studyProgramIds,
             activate
         )
     }

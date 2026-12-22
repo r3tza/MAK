@@ -254,6 +254,60 @@ class ClassEditViewModelTest {
         assertFalse("editClassFrom" in repository.events)
     }
 
+    /** Saves the form opened from the details of the Monday 2026-09-21 and returns the closing effects. */
+    private suspend fun kotlinx.coroutines.test.TestScope.effectsOfSavingFromDetails(
+        fromDate: String? = null,
+        repository: FakeRepository = FakeRepository(),
+        edit: ClassEditViewModel.() -> Unit
+    ): List<ClassEditEffect> {
+        val arguments = mapOf("classId" to "1", "date" to "2026-09-21") +
+            (fromDate?.let { mapOf("fromDate" to it) }.orEmpty())
+        val viewModel = viewModel(repository, SavedStateHandle(arguments))
+        viewModel.openOnce()
+        val effects = closeEffects(viewModel)
+        viewModel.edit()
+        viewModel.save()
+        advanceUntilIdle()
+        return effects
+    }
+
+    @Test
+    fun splitClosesTheDetailsBelowTheForm() = runTest(mainDispatcher) {
+        val effects = effectsOfSavingFromDetails(fromDate = "2026-09-21") { update { it.copy(room = "C1") } }
+
+        assertEquals(listOf(ClassEditEffect.CloseEditorAndDetails), effects)
+    }
+
+    @Test
+    fun weekdayChangeClosesTheDetailsOfTheRemovedTerm() = runTest(mainDispatcher) {
+        val effects = effectsOfSavingFromDetails { update { it.copy(dayLabel = "Wtorek") } }
+
+        assertEquals(listOf(ClassEditEffect.CloseEditorAndDetails), effects)
+    }
+
+    @Test
+    fun editThatKeepsTheTermReturnsToItsDetails() = runTest(mainDispatcher) {
+        val effects = effectsOfSavingFromDetails { update { it.copy(room = "C1") } }
+
+        assertEquals(listOf(ClassEditEffect.CloseEditor), effects)
+    }
+
+    @Test
+    fun movedOneOffDateClosesTheDetailsOfTheOldDate() = runTest(mainDispatcher) {
+        val repository = FakeRepository()
+        val index = repository.classes.indexOfFirst { it.id == 1L }
+        repository.classes[index] = repository.classes[index].copy(
+            recurrence = dev.retza.mak.data.entity.Recurrence.ONCE,
+            date = LocalDate.of(2026, 9, 21)
+        )
+
+        val effects = effectsOfSavingFromDetails(repository = repository) {
+            update { it.copy(occurrenceDate = "2026-09-22") }
+        }
+
+        assertEquals(listOf(ClassEditEffect.CloseEditorAndDetails), effects)
+    }
+
     @Test
     fun editHidingNoteAsksForConfirmationBeforeSaving() = runTest(mainDispatcher) {
         val repository = repositoryWithNoteOnMonday()

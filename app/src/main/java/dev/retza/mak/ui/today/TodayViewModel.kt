@@ -16,13 +16,12 @@ import dev.retza.mak.domain.tomorrowSwitchTime
 import dev.retza.mak.domain.uniqueCollisionCount
 import dev.retza.mak.data.ActivePlanSource
 import dev.retza.mak.ui.AppLocale
+import dev.retza.mak.ui.CurrentMoment
 import dev.retza.mak.ui.label
 import dev.retza.mak.ui.todayNote
 import dev.retza.mak.ui.toUi
 import dev.retza.mak.ui.todayTitleFormatter
-import java.time.Clock
 import java.time.LocalDateTime
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -35,18 +34,16 @@ private data class LoadedPlan(val inputs: ActivePlanInputs?)
 @KoinViewModel
 class TodayViewModel(
     activePlanSource: ActivePlanSource,
-    private val clock: Clock,
+    currentMoment: CurrentMoment,
     private val activePlanProvider: ActivePlanProvider
 ) : ViewModel() {
-    private val now = MutableStateFlow(LocalDateTime.now(clock))
-
     private val activePlan = activePlanSource.observeActive()
         .map { LoadedPlan(it) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val today: StateFlow<TodayUiState> = combine(
         activePlan,
-        now
+        currentMoment.moment
     ) { loaded, moment ->
         if (loaded == null) loadingTodayState() else buildToday(loaded.inputs, moment)
     }.stateIn(
@@ -54,10 +51,6 @@ class TodayViewModel(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = loadingTodayState()
     )
-
-    fun refreshToday() {
-        now.value = LocalDateTime.now(clock)
-    }
 
     private fun buildToday(
         inputs: ActivePlanInputs?,

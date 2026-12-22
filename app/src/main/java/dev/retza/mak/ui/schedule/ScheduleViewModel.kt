@@ -24,6 +24,7 @@ import dev.retza.mak.domain.visibleTo
 import dev.retza.mak.domain.VisiblePlanData
 import dev.retza.mak.data.ActivePlanSource
 import dev.retza.mak.ui.AppLocale
+import dev.retza.mak.ui.CurrentMoment
 import dev.retza.mak.ui.classCountLabel
 import dev.retza.mak.ui.components.CalendarDayUi
 import dev.retza.mak.ui.components.CalendarLegendUi
@@ -42,7 +43,6 @@ import dev.retza.mak.ui.shortDateFormatter
 import dev.retza.mak.ui.shortDayNames
 import dev.retza.mak.domain.toLocalDateOrNull
 import dev.retza.mak.ui.toUi
-import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.YearMonth
@@ -56,6 +56,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import org.koin.core.annotation.KoinViewModel
 
 sealed interface ScheduleEffect {
@@ -79,13 +80,13 @@ private data class GridKey(val month: YearMonth, val filter: Long?, val today: L
 class ScheduleViewModel(
     private val semesterRepository: SemesterRepository,
     activePlanSource: ActivePlanSource,
-    private val clock: Clock,
+    currentMoment: CurrentMoment,
     private val activePlanProvider: ActivePlanProvider,
     private val feedbackSink: FeedbackSink
 ) : ViewModel() {
     // Not in ScheduleUiState: the week dialog closes as soon as the user taps a button.
     private var weekOverrideOperationRunning = false
-    private val controls = LocalDate.now(clock).let { today ->
+    private val controls = currentMoment.moment.value.toLocalDate().let { today ->
         MutableStateFlow(
             ScheduleControls(
                 today = today,
@@ -95,7 +96,6 @@ class ScheduleViewModel(
             )
         )
     }
-    private val moment = MutableStateFlow(LocalDateTime.now(clock))
 
     private val activePlan = activePlanSource.observeActive()
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -120,8 +120,8 @@ class ScheduleViewModel(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val schedule: StateFlow<ScheduleUiState> = combine(activePlan, controls, calendarGrid, moment) { inputs, control, grid, currentMoment ->
-        buildSchedule(inputs, control, grid, currentMoment)
+    val schedule: StateFlow<ScheduleUiState> = combine(activePlan, controls, calendarGrid, currentMoment.moment) { inputs, control, grid, moment ->
+        buildSchedule(inputs, control, grid, moment)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -131,17 +131,19 @@ class ScheduleViewModel(
     private val effectsChannel = Channel<ScheduleEffect>(Channel.BUFFERED)
     val effects = effectsChannel.receiveAsFlow()
 
+    init {
+        viewModelScope.launch {
+            currentMoment.moment.collect { followNewDay(it.toLocalDate()) }
+        }
+    }
+
     fun selectView(view: ScheduleView) = controls.update { it.copy(scheduleView = view) }
 
     /**
-     * Called when the app returns to the foreground. After midnight the plan follows the new day,
-     * but a week or day the user picked on purpose stays selected.
+     * After midnight the plan follows the new day, but a week or day the user picked on purpose stays selected.
      */
-    fun refreshToday() {
-        val currentMoment = LocalDateTime.now(clock)
-        moment.value = currentMoment
+    private fun followNewDay(newToday: LocalDate) {
         controls.update { control ->
-            val newToday = currentMoment.toLocalDate()
             if (newToday == control.today) return@update control
             val followList = control.scheduleDate == control.today
             val followCalendar = control.calendarDate == control.today

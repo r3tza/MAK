@@ -23,6 +23,7 @@ import dev.retza.mak.data.repository.OccurrenceChangeRecord
 import dev.retza.mak.data.repository.OccurrenceNoteRecord
 import dev.retza.mak.data.repository.ScheduleRepository
 import dev.retza.mak.data.repository.SetupConfigurationIds
+import dev.retza.mak.data.repository.SetupFromSemesterResult
 import dev.retza.mak.data.repository.toActivePlanData
 import dev.retza.mak.data.repository.toEntity
 import dev.retza.mak.data.repository.toRecord
@@ -470,6 +471,9 @@ internal class FakeRepository : ScheduleRepository, PlanBackupGateway {
         lastSetupSemester = semester.copy(id = semesterId, isActive = semesterIsActive)
         lastSetupStudyProgram = studyProgram.copy(id = studyProgramId)
         lastSetupCalendar = calendar.copy(id = calendarId, semesterId = semesterId)
+        // Room keeps the semester and the program too, so later reads find them.
+        semesterFlow.value = semesterFlow.value.filterNot { it.id == semesterId } + lastSetupSemester!!
+        studyProgramState.value = studyPrograms.filterNot { it.id == studyProgramId } + lastSetupStudyProgram!!
         if (calendars.none { it.id == calendarId }) {
             calendarState.value = calendars + calendar.copy(id = calendarId, semesterId = semesterId)
         }
@@ -497,7 +501,45 @@ internal class FakeRepository : ScheduleRepository, PlanBackupGateway {
         return ids
     }
 
+    suspend fun saveSetupFromSemester(
+        semester: SemesterEntity,
+        calendar: AcademicCalendarEntity,
+        sourceSemesterId: Long,
+        studyProgramIds: List<Long>,
+        activate: Boolean
+    ): SetupFromSemesterResult {
+        awaitSave()
+        events += "saveSetupFromSemester"
+        val semesterId = if (semester.id == 0L) generatedSemesterId++ else semester.id
+        val semesterIsActive = if (semester.id == 0L) activate else activeSemesterFlow.value == semester.id
+        if (semesterIsActive) activeSemesterFlow.value = semesterId
+        val mainCalendarId = if (calendar.id == 0L) generatedCalendarId++ else calendar.id
+        val groups = studyProgramIds.groupBy { programId ->
+            semesterPrograms.single { it.semesterId == sourceSemesterId && it.studyProgramId == programId }.academicCalendarId
+        }
+        groups.toSortedMap().values.forEachIndexed { index, programIds ->
+            val calendarId = if (index == 0) mainCalendarId else generatedCalendarId++
+            calendarState.value = calendars.filterNot { it.id == calendarId } +
+                calendar.copy(id = calendarId, semesterId = semesterId)
+            semesterProgramState.value = semesterPrograms + programIds.map { programId ->
+                SemesterProgramEntity(generatedProgramId++, semesterId, programId, calendarId)
+            }
+        }
+        return SetupFromSemesterResult(
+            semesterId = semesterId,
+            academicCalendarId = mainCalendarId,
+            mainCalendarProgramId = groups.getValue(groups.keys.min()).first(),
+            semesterIsActive = semesterIsActive
+        )
+    }
+
     override suspend fun saveClass(record: ClassRecord): Long = saveClass(record.toEntity())
+
+    override suspend fun saveNewClasses(records: List<ClassRecord>) {
+        awaitSave()
+        events += "saveNewClasses"
+        records.forEach { classes += it.toEntity().copy(id = classes.size + 1L) }
+    }
 
     var classEditFrom: Pair<ClassRecord, LocalDate>? = null
         private set

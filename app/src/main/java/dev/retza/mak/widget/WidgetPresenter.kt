@@ -1,13 +1,13 @@
 package dev.retza.mak.widget
 
 import dev.retza.mak.domain.ActivePlan
+import dev.retza.mak.domain.OccurrencePhase
 import dev.retza.mak.domain.WeekStatus
 import dev.retza.mak.domain.collisionLabels
 import dev.retza.mak.domain.uniqueCollisionCount
-import dev.retza.mak.domain.isOccurrenceCurrent
+import dev.retza.mak.domain.phaseAt
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.LocalDateTime
 import dev.retza.mak.ui.freeDayDetail
 import dev.retza.mak.ui.label
 import dev.retza.mak.ui.todayTitleFormatter
@@ -58,12 +58,7 @@ class WidgetPresenter {
                     conflictLabel = labelsByOccurrence[occurrence.id],
                     classNote = occurrence.classNote?.trim()?.ifEmpty { null },
                     occurrenceNote = occurrence.occurrenceNoteBody?.trim()?.ifEmpty { null },
-                    phase = when {
-                        now == null -> WidgetOccurrencePhase.Scheduled
-                        !now.isBefore(occurrence.endTime) -> WidgetOccurrencePhase.Past
-                        occurrence.isOccurrenceCurrent(LocalDateTime.of(date, now)) -> WidgetOccurrencePhase.Current
-                        else -> WidgetOccurrencePhase.Scheduled
-                    }
+                    phase = now?.let { occurrence.phaseAt(date.atTime(it)) } ?: OccurrencePhase.UPCOMING
                 )
             }
         )
