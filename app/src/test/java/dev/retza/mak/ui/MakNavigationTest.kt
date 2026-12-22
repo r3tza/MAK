@@ -36,10 +36,11 @@ class MakNavigationTest {
     }
 
     @Test
-    fun closeEffectAppliesOnlyOnOccurrenceRoute() {
-        assertTrue(shouldCloseOccurrenceDetails(MakRoutes.Occurrence))
-        assertFalse(shouldCloseOccurrenceDetails(MakRoutes.Today))
-        assertFalse(shouldCloseOccurrenceDetails(null))
+    fun onlyDetailsAndTermListAreTermScreens() {
+        assertTrue(isTermScreen(MakRoutes.Occurrence))
+        assertTrue(isTermScreen(MakRoutes.SubjectTerms))
+        assertFalse(isTermScreen(MakRoutes.Today))
+        assertFalse(isTermScreen(null))
     }
 
     @Test

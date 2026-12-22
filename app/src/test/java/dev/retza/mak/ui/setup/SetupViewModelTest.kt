@@ -383,6 +383,114 @@ class SetupViewModelTest {
         assertEquals(SetupStep.Classes, viewModel.setup.value.step)
     }
 
+    /** A wizard that saved its semester; [savedState] is what outlives the process. */
+    private suspend fun kotlinx.coroutines.test.TestScope.savedWizard(
+        repository: FakeRepository,
+        savedState: SavedStateHandle,
+        edit: SetupViewModel.() -> Unit = { update { it.copy(courseName = "Fizyka", courseColor = "#123456") } }
+    ): SetupViewModel {
+        val viewModel = viewModel(repository, savedState = savedState)
+        viewModel.openOnce()
+        viewModel.fillValidSemester()
+        viewModel.next()
+        advanceUntilIdle()
+        viewModel.edit()
+        viewModel.next()
+        advanceUntilIdle()
+        assertEquals(SetupStep.Classes, viewModel.setup.value.step)
+        return viewModel
+    }
+
+    private suspend fun kotlinx.coroutines.test.TestScope.recreated(
+        repository: FakeRepository,
+        savedState: SavedStateHandle
+    ): SetupViewModel = viewModel(repository, savedState = savedState).also {
+        it.openOnce()
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun recreatedWizardReturnsToClassesOfItsSavedSemester() = runTest(mainDispatcher) {
+        val repository = FakeRepository()
+        val savedState = SavedStateHandle()
+        savedWizard(repository, savedState)
+
+        val state = recreated(repository, savedState).setup.value
+
+        assertEquals(SetupStep.Classes, state.step)
+        assertEquals("Nowy", state.semesterName)
+        assertEquals("2026-09-01", state.startDate)
+        assertEquals("2026-10-01", state.endDate)
+        assertEquals("Fizyka", state.courseName)
+        assertEquals("#123456", state.courseColor)
+        assertEquals(listOf("Fizyka"), state.semesterProgramNames)
+        assertTrue(state.isProgramChoiceLocked)
+        assertTrue(state.isSemesterActive)
+    }
+
+    @Test
+    fun savingAgainAfterRecreationUpdatesTheSameSemesterAndProgram() = runTest(mainDispatcher) {
+        val repository = FakeRepository()
+        val savedState = SavedStateHandle()
+        savedWizard(repository, savedState)
+        val semester = repository.semesterPrograms.last().semesterId
+        val assignments = repository.semesterPrograms.toList()
+        val programs = repository.studyPrograms.size
+        val restored = recreated(repository, savedState)
+
+        restored.back()
+        restored.next()
+        advanceUntilIdle()
+
+        assertEquals(semester, repository.lastSetupSemester?.id)
+        assertEquals(assignments, repository.semesterPrograms)
+        assertEquals(programs, repository.studyPrograms.size)
+    }
+
+    @Test
+    fun recreatedWizardDoesNotRenameAnExistingProgram() = runTest(mainDispatcher) {
+        val repository = FakeRepository()
+        val savedState = SavedStateHandle()
+        savedWizard(repository, savedState) {
+            selectProgramMode(SetupProgramMode.Existing)
+            selectProgram(programId(repository, "Informatyka"))
+        }
+        val restored = recreated(repository, savedState)
+
+        restored.back()
+        restored.update { it.copy(courseName = "Inna nazwa") }
+        restored.next()
+        advanceUntilIdle()
+
+        assertEquals(SetupProgramMode.Existing, restored.setup.value.programMode)
+        assertEquals("Informatyka", repository.lastSetupStudyProgram?.name)
+    }
+
+    @Test
+    fun wizardWhoseSemesterIsGoneStartsFromScratch() = runTest(mainDispatcher) {
+        val repository = FakeRepository()
+        val savedState = SavedStateHandle()
+        savedWizard(repository, savedState)
+        repository.deleteSemesterAndSelectFallback(repository.semesterPrograms.last().semesterId)
+
+        val state = recreated(repository, savedState).setup.value
+
+        assertEquals(SetupStep.Semester, state.step)
+        assertEquals("", state.semesterName)
+    }
+
+    @Test
+    fun finishedWizardIsNotRestored() = runTest(mainDispatcher) {
+        val repository = FakeRepository()
+        val savedState = SavedStateHandle()
+        savedWizard(repository, savedState).finish()
+
+        val state = recreated(repository, savedState).setup.value
+
+        assertEquals(SetupStep.Semester, state.step)
+        assertEquals("", state.semesterName)
+    }
+
     @Test
     fun openOnceLoadsTheWizardOnlyOnce() = runTest(mainDispatcher) {
         val repository = FakeRepository()

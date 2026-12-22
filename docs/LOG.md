@@ -8,6 +8,7 @@ Najnowsze wpisy są u góry. Czytaj kilka ostatnich przy rozpoczynaniu pracy. Tr
 - Decyzja użytkownika (I-120): lista terminów obejmuje cały przedmiot, czyli wszystkie typy zajęć o tej samej nazwie na jednym kierunku.
 - Decyzja użytkownika (I-121): kilka zajęć wpisuje się w formularzu, który dodaje je do listy pod spodem, a potem zapisuje się całą listę.
 - Decyzja użytkownika: przypomnienie przed zajęciami nie jest na razie wdrażane. Zostaje w `QUEUE.md`, sekcja „Pomysły do rozważenia”.
+- Decyzja użytkownika: naprawić trzy błędy znalezione przy testowaniu PR #20. Zmiana od daty albo usunięcie otwartego terminu przy zapisie zamyka szczegóły i „Terminy przedmiotu”, a szczegóły terminu, który zniknął pod innym ekranem, zamykają się same. Zakończony kreator nie wraca po dotknięciu „Plan”. Po zakończeniu procesu kreator wraca do kroku „Dodaj zajęcia”.
 - Wykonanie na zlecenie użytkownika: porządki po przeglądzie I-112. Bieżąca chwila na ekranach i reguła odświeżania widgetu mają po jednym miejscu w kodzie. I-105 i I-106 są zamknięte po przebiegach CI na pull requestach #18 i #19.
 
 ## 2026-12-11: Szablon pull requesta

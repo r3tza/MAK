@@ -36,6 +36,11 @@ internal fun openSetup(
     }
 }
 
+/** Pops the wizard without saving it, so the „Plan” tab cannot bring a finished one back. */
+internal fun finishSetup(navController: NavController) {
+    navController.popBackStack(MakRoutes.Today, inclusive = false)
+}
+
 internal fun NavGraphBuilder.setupRoute(
     navController: NavController,
     settingsViewModel: SettingsViewModel
@@ -96,13 +101,7 @@ internal fun SetupEffects(
             val route = navController.currentBackStackEntry?.destination?.route
             if (!shouldHandleSetupEffect(route)) return@collect
             when (effect) {
-                SetupEffect.FinishToToday -> {
-                    navController.navigate(MakRoutes.Today) {
-                        popUpTo(MakRoutes.Today) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                }
+                SetupEffect.FinishToToday -> finishSetup(navController)
 
                 SetupEffect.ReturnToSettings -> {
                     if (returnsToSettingsByPop(navController.previousBackStackEntry?.destination?.route)) {

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -13,10 +14,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.navArgument
 import java.time.LocalDate
 import kotlinx.coroutines.launch
@@ -204,10 +207,20 @@ internal fun NavGraphBuilder.occurrenceDetailsRoute(
             navArgument("classId") { type = NavType.StringType },
             navArgument("date") { type = NavType.StringType }
         )
-    ) { _ ->
+    ) { entry ->
         val occurrenceViewModel: OccurrenceViewModel = koinViewModel()
-        OccurrenceEffects(occurrenceViewModel, navController)
+        OccurrenceEffects(occurrenceViewModel, navController, entry)
         val details = occurrenceViewModel.details.collectAsStateWithLifecycle().value
+        val isClosing = closesVanishedDetails(
+            navController = navController,
+            entry = entry,
+            isShown = details.baseDate.isNotEmpty(),
+            isMissing = details.notFound
+        )
+        if (isClosing) {
+            PlanEditingWait()
+            return@composable
+        }
         var showEditScope by rememberSaveable { mutableStateOf(false) }
         fun openSeriesEditor(fromSelectedDate: Boolean) {
             val classId = occurrenceViewModel.selectedClassId.value ?: return
@@ -288,19 +301,52 @@ private fun openSubjectTerms(navController: NavController, classId: Long) {
     }
 }
 
+/** Two reasons can close the same details at once; only the first one may pop. */
+private fun popIfCurrent(navController: NavController, entry: NavBackStackEntry) {
+    if (navController.currentBackStackEntry?.id == entry.id) navController.popBackStack()
+}
+
+/**
+ * Details that were shown and disappeared while another screen covered them close themselves when they come
+ * back. Returns true while they close. Details missing from the start, or lost while on screen, stay.
+ */
+@Composable
+internal fun closesVanishedDetails(
+    navController: NavController,
+    entry: NavBackStackEntry,
+    isShown: Boolean,
+    isMissing: Boolean
+): Boolean {
+    // Saved with the destination, so it outlives the composition that a covering screen disposes.
+    var wasShown by rememberSaveable { mutableStateOf(false) }
+    var isReturning by remember { mutableStateOf(wasShown) }
+    SideEffect {
+        if (isShown) {
+            wasShown = true
+            isReturning = false
+        } else if (isMissing && !isReturning) {
+            wasShown = false
+        }
+    }
+    val closes = isReturning && isMissing
+    if (closes) {
+        // The details can be composed before they are current, for example during the back gesture.
+        val currentEntry = navController.currentBackStackEntryAsState().value
+        LaunchedEffect(currentEntry) { popIfCurrent(navController, entry) }
+    }
+    return closes
+}
+
 @Composable
 internal fun OccurrenceEffects(
     occurrenceViewModel: OccurrenceViewModel,
-    navController: NavController
+    navController: NavController,
+    entry: NavBackStackEntry
 ) {
     LaunchedEffect(occurrenceViewModel, navController) {
         occurrenceViewModel.effects.collect { effect ->
             when (effect) {
-                OccurrenceEffect.CloseDetails -> {
-                    if (shouldCloseOccurrenceDetails(navController.currentBackStackEntry?.destination?.route)) {
-                        navController.popBackStack()
-                    }
-                }
+                OccurrenceEffect.CloseDetails -> popIfCurrent(navController, entry)
             }
         }
     }
@@ -312,19 +358,16 @@ internal fun ClassEditEffects(
     navController: NavController
 ) {
     LaunchedEffect(classEditViewModel, navController) {
-        classEditViewModel.effects.collect { effect ->
-            when (effect) {
-                ClassEditEffect.CloseEditor, ClassEditEffect.CloseSplitEditor -> {
-                    if (shouldCloseClassEditor(navController.currentBackStackEntry?.destination?.route)) {
-                        navController.popBackStack()
-                        if (effect == ClassEditEffect.CloseSplitEditor &&
-                            shouldCloseOccurrenceDetails(navController.currentBackStackEntry?.destination?.route)
-                        ) {
-                            navController.popBackStack()
-                        }
-                    }
-                }
-            }
+        classEditViewModel.effects.collect { effect -> closeClassEditor(navController, effect) }
+    }
+}
+
+internal fun closeClassEditor(navController: NavController, effect: ClassEditEffect) {
+    if (!shouldCloseClassEditor(navController.currentBackStackEntry?.destination?.route)) return
+    navController.popBackStack()
+    if (effect == ClassEditEffect.CloseEditorAndDetails) {
+        while (isTermScreen(navController.currentBackStackEntry?.destination?.route)) {
+            navController.popBackStack()
         }
     }
 }

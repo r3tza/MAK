@@ -41,7 +41,8 @@ import org.koin.core.annotation.KoinViewModel
 
 sealed interface ClassEditEffect {
     data object CloseEditor : ClassEditEffect
-    data object CloseSplitEditor : ClassEditEffect
+    /** Also leaves the details and the term list below the form, because the opened term is gone. */
+    data object CloseEditorAndDetails : ClassEditEffect
 }
 
 enum class ClassEditOpenState { Opening, Open, Missing }
@@ -334,8 +335,8 @@ class ClassEditViewModel(
             startsOn = startsOn,
             endsBefore = endsBefore
         )
-        if (before != null) {
-            val after = before.withSchedule(record)
+        val after = before?.withSchedule(record)
+        if (before != null && after != null) {
             if ((startsOn != null || endsBefore != null) && calendar != null &&
                 !after.hasBaseOccurrenceInPeriod(calendar, data.weekOverrides)
             ) {
@@ -355,6 +356,15 @@ class ClassEditViewModel(
                 return
             }
         }
+        // The route date is the base date of the term whose details opened the form.
+        val openedDate = savedState.get<String>("date")?.toLocalDateOrNull()
+        val removesOpenedTerm = after != null && openedDate != null && calendar != null &&
+            !after.hasBaseOccurrenceOn(openedDate, calendar, data.weekOverrides)
+        val closeEffect = if (fromDate != null || removesOpenedTerm) {
+            ClassEditEffect.CloseEditorAndDetails
+        } else {
+            ClassEditEffect.CloseEditor
+        }
         val successMessage = if (classId == null) "Dodano zajęcia" else "Zapisano zmiany zajęć"
         state.update { it.copy(isSaving = true) }
         viewModelScope.launchUiOperation(
@@ -366,7 +376,7 @@ class ClassEditViewModel(
             editingClassId = null
             state.value = withActiveOptions(defaultClassEditState())
             feedbackSink.publish(UiFeedback(successMessage, UiFeedbackKind.Success))
-            effectsChannel.trySend(if (fromDate == null) ClassEditEffect.CloseEditor else ClassEditEffect.CloseSplitEditor)
+            effectsChannel.trySend(closeEffect)
         }
     }
 

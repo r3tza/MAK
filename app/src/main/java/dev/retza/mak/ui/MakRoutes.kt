@@ -69,8 +69,9 @@ fun semesterCalendarsRoute(id: String): String = "semester/$id/calendars"
 
 fun setupRoute(resumeExisting: Boolean): String = "${MakRoutes.Setup}?resume=$resumeExisting"
 
-internal fun shouldCloseOccurrenceDetails(currentRoute: String?): Boolean =
-    currentRoute == MakRoutes.Occurrence
+/** The details and the term list, which show terms of a class. */
+internal fun isTermScreen(route: String?): Boolean =
+    route == MakRoutes.Occurrence || route == MakRoutes.SubjectTerms
 
 internal fun shouldCloseClassEditor(currentRoute: String?): Boolean =
     currentRoute == MakRoutes.Edit

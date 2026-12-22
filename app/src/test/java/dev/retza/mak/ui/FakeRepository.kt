@@ -471,6 +471,9 @@ internal class FakeRepository : ScheduleRepository, PlanBackupGateway {
         lastSetupSemester = semester.copy(id = semesterId, isActive = semesterIsActive)
         lastSetupStudyProgram = studyProgram.copy(id = studyProgramId)
         lastSetupCalendar = calendar.copy(id = calendarId, semesterId = semesterId)
+        // Room keeps the semester and the program too, so later reads find them.
+        semesterFlow.value = semesterFlow.value.filterNot { it.id == semesterId } + lastSetupSemester!!
+        studyProgramState.value = studyPrograms.filterNot { it.id == studyProgramId } + lastSetupStudyProgram!!
         if (calendars.none { it.id == calendarId }) {
             calendarState.value = calendars + calendar.copy(id = calendarId, semesterId = semesterId)
         }

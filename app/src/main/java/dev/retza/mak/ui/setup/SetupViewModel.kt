@@ -162,9 +162,29 @@ class SetupViewModel(
     private val effectsChannel = Channel<SetupEffect>(Channel.BUFFERED)
     val effects = effectsChannel.receiveAsFlow()
 
-    private var semesterId: Long? = null
-    private var courseId: Long? = null
-    private var calendarId: Long? = null
+    // Kept in the saved state, so that after process death the wizard returns to the semester it saved.
+    // Room holds everything else about that semester.
+    private var semesterId: Long? = savedState[KEY_SEMESTER_ID]
+        set(value) {
+            field = value
+            savedState[KEY_SEMESTER_ID] = value
+        }
+    private var courseId: Long? = savedState[KEY_COURSE_ID]
+        set(value) {
+            field = value
+            savedState[KEY_COURSE_ID] = value
+        }
+    private var calendarId: Long? = savedState[KEY_CALENDAR_ID]
+        set(value) {
+            field = value
+            savedState[KEY_CALENDAR_ID] = value
+        }
+    private var savedProgramMode: SetupProgramMode? =
+        savedState.get<String>(KEY_PROGRAM_MODE)?.let(SetupProgramMode::valueOf)
+        set(value) {
+            field = value
+            savedState[KEY_PROGRAM_MODE] = value?.name
+        }
 
     // The wizard loads its semester once per destination; a rotation keeps the typed values.
     private val openedState = MutableStateFlow(false)
@@ -207,8 +227,45 @@ class SetupViewModel(
     suspend fun openOnce() {
         if (openedState.value) return
         editSession.admitForm()
+        val restored = restoreSavedSemester()
         openedState.value = true
-        startFromRoom(savedState.get<Boolean>("resume") ?: false)
+        if (!restored) startFromRoom(savedState.get<Boolean>("resume") ?: false)
+    }
+
+    /** Opens „Dodaj zajęcia” of the semester saved before process death; false when there is none to open. */
+    private suspend fun restoreSavedSemester(): Boolean {
+        val savedSemesterId = semesterId ?: return false
+        val savedCourseId = courseId ?: return false
+        val savedCalendarId = calendarId ?: return false
+        val programMode = savedProgramMode ?: return false
+        // An import or a sync may have replaced the plan since.
+        val semester = semesterRepository.observeSemesters().first()
+            .firstOrNull { it.id == savedSemesterId } ?: return false
+        val calendar = semesterRepository.observeCalendars(savedSemesterId).first()
+            .firstOrNull { it.id == savedCalendarId } ?: return false
+        val options = semesterRepository.observeStudyPrograms().first().map {
+            SetupProgramOptionUi(it.id, it.name, it.color)
+        }
+        val programs = semesterRepository.observeSemesterPrograms(savedSemesterId).first()
+            .mapNotNull { assignment -> options.firstOrNull { it.id == assignment.studyProgramId } }
+            .sortedByDescending { it.id == savedCourseId }
+        val firstProgram = programs.firstOrNull { it.id == savedCourseId } ?: return false
+        state.value = SetupWizardUiState(
+            step = SetupStep.Classes,
+            semesterName = semester.name,
+            startDate = calendar.startDate.toString(),
+            endDate = calendar.endDate.toString(),
+            firstWeek = calendar.firstWeekType,
+            courseName = firstProgram.name,
+            courseColor = firstProgram.color,
+            programOptions = options,
+            programMode = programMode,
+            selectedProgramId = savedCourseId,
+            isProgramChoiceLocked = true,
+            isSemesterActive = semesterRepository.observeActiveSemester().first()?.id == savedSemesterId,
+            semesterPrograms = programs
+        )
+        return true
     }
 
     override fun onCleared() {
@@ -218,6 +275,7 @@ class SetupViewModel(
     private fun start(resume: SetupSemesterResume?, programOptions: List<SetupProgramOptionUi>) {
         firstProgramDraft = null
         previousSemesterLookup?.cancel()
+        savedProgramMode = null
         if (resume == null) {
             semesterId = null
             courseId = null
@@ -556,6 +614,7 @@ class SetupViewModel(
             semesterId = result.semesterId
             courseId = result.mainCalendarProgramId
             calendarId = result.academicCalendarId
+            savedProgramMode = SetupProgramMode.Existing
             state.update {
                 it.copy(
                     step = SetupStep.Classes,
@@ -602,6 +661,7 @@ class SetupViewModel(
             semesterId = ids.semesterId
             courseId = ids.studyProgramId
             calendarId = ids.academicCalendarId
+            savedProgramMode = current.programMode
             state.update {
                 it.copy(
                     step = SetupStep.Classes,
@@ -621,6 +681,11 @@ class SetupViewModel(
         }
     }
 }
+
+private const val KEY_SEMESTER_ID = "setup_semester_id"
+private const val KEY_COURSE_ID = "setup_course_id"
+private const val KEY_CALENDAR_ID = "setup_calendar_id"
+private const val KEY_PROGRAM_MODE = "setup_program_mode"
 
 private fun createdSemesterMessage(programCount: Int, semesterIsActive: Boolean): String {
     val created = if (programCount == 1) "Utworzono semestr i kierunek" else "Utworzono semestr i kierunki"
