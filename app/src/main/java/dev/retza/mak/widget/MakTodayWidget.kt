@@ -53,6 +53,7 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import dev.retza.mak.MainActivity
+import dev.retza.mak.domain.OccurrencePhase
 import dev.retza.mak.ui.classCountLabel
 import dev.retza.mak.ui.components.CurrentClassTint
 import dev.retza.mak.ui.components.courseShapeColor
@@ -78,7 +79,7 @@ class MakTodayWidget : GlanceAppWidget() {
             activePlanSource = koin.get(),
             activePlanProvider = koin.get(),
             clock = koin.get(),
-            daySwitchScheduler = AlarmWidgetDaySwitchScheduler(context, koin.get()),
+            refreshScheduler = AlarmWidgetRefreshScheduler(context, koin.get()),
             timeTicks = WidgetTimeTicks.ticks
         ).states().stateIn(this)
 
@@ -321,7 +322,7 @@ private fun WidgetOccurrenceRow(
     layoutPolicy: WidgetLayoutPolicy
 ) {
     val rawColor = item.courseColor?.let(::parseHexColor)
-    val widgetBackground = if (item.phase == WidgetOccurrencePhase.Current && rawColor != null) {
+    val widgetBackground = if (item.phase == OccurrencePhase.CURRENT && rawColor != null) {
         GlanceTheme.colors.widgetBackground.getColor(LocalContext.current)
     } else null
     // Fitted to the resolved widget background only for the running class, which gets the tint.
@@ -353,7 +354,7 @@ private fun WidgetOccurrenceRow(
                 .cornerRadius(2.dp)
         ) {}
         Spacer(GlanceModifier.width(8.dp))
-        val past = item.phase == WidgetOccurrencePhase.Past
+        val past = item.phase == OccurrencePhase.PAST
         Text(
             text = "${item.startTime}-${item.endTime}",
             modifier = GlanceModifier.width(62.dp),
@@ -377,7 +378,7 @@ private fun WidgetOccurrenceRow(
                     ),
                     maxLines = layoutPolicy.nameMaxLines
                 )
-                if (item.phase == WidgetOccurrencePhase.Current) {
+                if (item.phase == OccurrencePhase.CURRENT) {
                     Spacer(GlanceModifier.width(4.dp))
                     WidgetPhaseLabel(currentTint?.labelColor)
                 }

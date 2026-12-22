@@ -33,9 +33,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import dev.retza.mak.export.BackupFileRead
 import dev.retza.mak.export.readBackupFile
 import dev.retza.mak.ui.AppViewModel
+import dev.retza.mak.ui.CurrentMoment
 import dev.retza.mak.ui.LocalMakWidthClass
 import dev.retza.mak.ui.MakApp
 import dev.retza.mak.ui.MakLoadingGate
@@ -66,6 +69,7 @@ class MainActivity : ComponentActivity() {
     private val updateViewModel: UpdateViewModel by viewModel()
     private val feedbackController: FeedbackController by inject()
     private val syncWorkScheduler: SyncWorkScheduler by inject()
+    private val currentMoment: CurrentMoment by inject()
     private val openTodayRequests = Channel<Unit>(Channel.CONFLATED)
     private val openPlanRequests = Channel<String>(Channel.CONFLATED)
     private val openUpdateRequests = Channel<Unit>(Channel.CONFLATED)
@@ -79,6 +83,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // A recreated activity (theme change, rotation) does not start a run; only a cold start of the app does.
         if (savedInstanceState == null) syncWorkScheduler.scheduleForAppOpen()
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) { currentMoment.followClock() }
+        }
         requestedOrientation = if (shouldLockPortrait(resources.configuration.smallestScreenWidthDp)) {
             ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         } else {

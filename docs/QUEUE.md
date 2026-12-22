@@ -41,10 +41,6 @@ Odbiór zmian z I-02 do I-06 należy do kryterium tych zadań. O-06 dotyczy istn
 
 Poniższe propozycje nie są zatwierdzonymi zadaniami. Przed przeniesieniem do planu trzeba ustalić zakres i kryteria zakończenia.
 
-- Porządki po przeglądzie I-112 (decyzja użytkownika z 2026-11-12: rozważyć przy kolejnej wersji, nie w 0.5.0). Bez zmiany zachowania:
-  - jeden wspólny mechanizm bieżącej chwili zamiast osobnego efektu minutowego i `LifecycleResumeEffect` w każdym ekranie oraz osobnego `MutableStateFlow` z chwilą w `TodayViewModel` i `ScheduleViewModel` (`ui/TodayScheduleRoutes.kt`);
-  - wybór następnego odświeżenia widgetu (granica zajęć, przełączenie na jutro, północ) jako czysta funkcja w `domain/` zamiast w `WidgetPlanLoader`, oraz zmiana nazwy `WidgetDaySwitchScheduler` na nazwę opisującą każde odświeżenie;
-  - jedna funkcja domenowa fazy wystąpienia (minione, trwające, przyszłe) zamiast porównania godzin w `WidgetPresenter` obok `isOccurrenceCurrent`.
 - `scripts/check_text.py`: kontrola zasad pisania z `WRITING.md` dla nowych lub zmienianych tekstów. Przed wdrożeniem zdecydować, jak traktować historyczne dokumenty i istniejące naruszenia, aby skrypt nie blokował każdej zmiany z powodu starej treści.
 - CI: po sprawdzeniu stabilności `check_map.py` rozważyć uruchamianie go przy zmianach dokumentacji. Jeśli powstanie `check_text.py`, dołączyć go dopiero po ustaleniu zakresu. Nie dodawać hooka ani obowiązkowej bramki CI w kroku I-07.
 - Przypomnienie przed każdymi zajęciami (propozycja z 2026-10-08): opcjonalne powiadomienie z nazwą, godziną i salą, na przykład 15 minut przed zajęciami, na istniejącym mechanizmie alarmów powiadomień o kolizjach. Przed wdrożeniem ustalić: domyślny stan (włączone czy wyłączone), wybór wyprzedzenia, łączenie z powiadomieniem o kolizji przed tymi samymi zajęciami, filtr kierunków i miejsce na ekranie „Powiadomienia”.

@@ -4,7 +4,7 @@ import dev.retza.mak.data.repository.SemesterRepository
 import dev.retza.mak.domain.ActivePlanInputs
 import dev.retza.mak.domain.ActivePlanProvider
 import dev.retza.mak.domain.allProgramsHidden
-import dev.retza.mak.domain.nextCurrentStateChange
+import dev.retza.mak.domain.nextPlanRefresh
 import dev.retza.mak.domain.shownPlanDate
 import dev.retza.mak.domain.tomorrowSwitchTime
 import dev.retza.mak.data.ActivePlanSource
@@ -26,7 +26,7 @@ class WidgetPlanLoader(
     private val activePlanProvider: ActivePlanProvider,
     private val clock: Clock,
     private val presenter: WidgetPresenter = WidgetPresenter(),
-    private val daySwitchScheduler: WidgetDaySwitchScheduler = WidgetDaySwitchScheduler {},
+    private val refreshScheduler: WidgetRefreshScheduler = WidgetRefreshScheduler {},
     private val timeTicks: Flow<Any?> = flowOf(Unit)
 ) {
     /**
@@ -39,7 +39,7 @@ class WidgetPlanLoader(
             .flatMapLatest { semester ->
                 if (semester == null) {
                     timeTicks.map {
-                        daySwitchScheduler.schedule(nextMidnight())
+                        refreshScheduler.schedule(nextMidnight())
                         WidgetUiState.NoActiveSemester(todayLabel())
                     }
                 } else {
@@ -48,7 +48,7 @@ class WidgetPlanLoader(
             }
             .catch { error ->
                 if (error is CancellationException) throw error
-                daySwitchScheduler.schedule(nextMidnight())
+                refreshScheduler.schedule(nextMidnight())
                 emit(WidgetUiState.Error(todayLabel()))
             }
 
@@ -56,25 +56,22 @@ class WidgetPlanLoader(
         val now = LocalDateTime.now(clock)
         val today = now.toLocalDate()
         if (inputs == null) {
-            daySwitchScheduler.schedule(nextMidnight())
+            refreshScheduler.schedule(nextMidnight())
             return WidgetUiState.Error(widgetDateLabel(today))
         }
         if (inputs.data.allProgramsHidden(inputs.display)) {
-            daySwitchScheduler.schedule(nextMidnight())
+            refreshScheduler.schedule(nextMidnight())
             return WidgetUiState.AllProgramsHidden(widgetDateLabel(today))
         }
         val todayPlan = activePlanProvider.resolve(inputs, today)
         val enabled = inputs.display.showTomorrowInEvening
+        refreshScheduler.schedule(nextPlanRefresh(now, todayPlan.schedule.occurrences, enabled))
         val switchTime = tomorrowSwitchTime(todayPlan.schedule.occurrences)
         val shown = shownPlanDate(today, now.toLocalTime(), switchTime, enabled)
         val semesterName = inputs.data.semester.name
         if (shown == today) {
-            val dayUpdate = if (enabled && switchTime != null) today.atTime(switchTime) else nextMidnight()
-            val classUpdate = nextCurrentStateChange(todayPlan.schedule.occurrences, now)
-            daySwitchScheduler.schedule(listOfNotNull(dayUpdate, classUpdate).min())
             return presenter.present(today, semesterName, todayPlan, now.toLocalTime())
         }
-        daySwitchScheduler.schedule(nextMidnight())
         val tomorrowPlan = activePlanProvider.resolve(inputs, shown)
         return presenter.present(shown, semesterName, tomorrowPlan, now = null, isTomorrow = true)
     }

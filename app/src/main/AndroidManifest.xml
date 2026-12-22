@@ -53,7 +53,7 @@
             android:name=".notifications.CollisionAlarmReceiver"
             android:exported="false" />
         <receiver
-            android:name=".widget.WidgetDaySwitchReceiver"
+            android:name=".widget.WidgetRefreshAlarmReceiver"
             android:exported="false" />
         <receiver
             android:name=".update.UpdateInstallReceiver"

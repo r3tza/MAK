@@ -8,6 +8,7 @@ import dev.retza.mak.data.repository.ScheduleRepository
 import dev.retza.mak.data.repository.SemesterRepository
 import dev.retza.mak.export.PlanBackupService
 import dev.retza.mak.ui.AppViewModel
+import dev.retza.mak.ui.CurrentMoment
 import dev.retza.mak.ui.edit.ClassEditViewModel
 import dev.retza.mak.ui.feedback.FeedbackSink
 import dev.retza.mak.ui.occurrence.OccurrenceViewModel
@@ -55,6 +56,7 @@ class KoinGraphTest {
         assertNotNull(koin.get<FeedbackSink>())
         assertNotNull(koin.get<SettingsPreferences>())
         assertNotNull(koin.get<Clock>())
+        assertNotNull(koin.get<CurrentMoment>())
         assertNotNull(koin.get<InstalledAppInfoProvider>())
         assertNotNull(koin.get<UpdateCheckService>())
         assertNotNull(koin.get<UpdatePreferences>())

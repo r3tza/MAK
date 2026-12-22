@@ -2,23 +2,37 @@ package dev.retza.mak.domain
 
 import java.time.LocalDateTime
 
+enum class OccurrencePhase { PAST, CURRENT, UPCOMING }
+
+/** The phase of an occurrence by its effective date and times. The start is inclusive and the end exclusive. */
+fun PlannedOccurrence.phaseAt(moment: LocalDateTime): OccurrencePhase = when {
+    !moment.isBefore(date.atTime(endTime)) -> OccurrencePhase.PAST
+    moment.isBefore(date.atTime(startTime)) -> OccurrencePhase.UPCOMING
+    else -> OccurrencePhase.CURRENT
+}
+
 /** True while a non-cancelled occurrence on its effective date is in progress. */
 fun PlannedOccurrence.isOccurrenceCurrent(moment: LocalDateTime): Boolean =
-    takesPlaceOn(moment) &&
-        !moment.toLocalTime().isBefore(startTime) &&
-        moment.toLocalTime().isBefore(endTime)
+    status != OccurrenceStatus.CANCELLED && phaseAt(moment) == OccurrencePhase.CURRENT
 
 /**
- * Returns the next start or end of a non-cancelled occurrence on the date of [moment], strictly after it.
- * The widget refreshes there so its "Teraz" row follows the classes (decision of 2026-11-12, I-112).
+ * Returns the next moment after [now] when a view that follows the plan has to change: the start or end of
+ * a non-cancelled class of today, the switch to tomorrow, or midnight. The widget refreshes there so its
+ * "Teraz" row follows the classes (decision of 2026-11-12, I-112).
  */
-fun nextCurrentStateChange(occurrences: List<PlannedOccurrence>, moment: LocalDateTime): LocalDateTime? =
-    occurrences
-        .filter { it.takesPlaceOn(moment) }
+fun nextPlanRefresh(
+    now: LocalDateTime,
+    todayOccurrences: List<PlannedOccurrence>,
+    showTomorrowInEvening: Boolean
+): LocalDateTime {
+    val today = now.toLocalDate()
+    val classChanges = todayOccurrences
+        .filter { it.status != OccurrenceStatus.CANCELLED }
         .flatMap { listOf(it.startTime, it.endTime) }
-        .map { moment.toLocalDate().atTime(it) }
-        .filter { it.isAfter(moment) }
+    val switchTime = if (showTomorrowInEvening) tomorrowSwitchTime(todayOccurrences) else null
+    return (classChanges + listOfNotNull(switchTime))
+        .map { today.atTime(it) }
+        .filter { it.isAfter(now) }
         .minOrNull()
-
-private fun PlannedOccurrence.takesPlaceOn(moment: LocalDateTime): Boolean =
-    date == moment.toLocalDate() && status != OccurrenceStatus.CANCELLED
+        ?: today.plusDays(1).atStartOfDay()
+}

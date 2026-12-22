@@ -99,69 +99,62 @@ class WidgetPlanLoaderTest {
 
     @Test
     fun loaderShowsTodayUntilTwoHoursAfterLastClassThenTomorrow() = runTest {
-        val calls = mutableListOf<LocalDateTime>()
         val repository = repositoryReturning(semester, planData(programming))
 
-        val beforeSwitch = loader(
-            repository,
-            clock = clockAt("2026-09-21T08:00:00Z"),
-            daySwitchScheduler = WidgetDaySwitchScheduler { calls += it }
-        ).states().first()
+        val beforeSwitch = loader(repository, clock = clockAt("2026-09-21T08:00:00Z")).states().first()
 
         assertTrue(beforeSwitch is WidgetUiState.Ready)
-        assertEquals(listOf(LocalDateTime.of(2026, 9, 21, 9, 0)), calls)
 
-        calls.clear()
-        val afterSwitch = loader(
-            repository,
-            clock = clockAt("2026-09-21T12:30:00Z"),
-            daySwitchScheduler = WidgetDaySwitchScheduler { calls += it }
-        ).states().first()
+        val afterSwitch = loader(repository, clock = clockAt("2026-09-21T12:30:00Z")).states().first()
 
         assertTrue(afterSwitch is WidgetUiState.EmptyDay)
         assertTrue((afterSwitch as WidgetUiState.EmptyDay).isTomorrow)
         assertTrue(afterSwitch.dateLabel.startsWith("Jutro, "))
-        assertEquals(listOf(LocalDateTime.of(2026, 9, 22, 0, 0)), calls)
-    }
-
-    @Test
-    fun loaderPlansRefreshAtClassEndThenAtSwitchToTomorrow() = runTest {
-        val calls = mutableListOf<LocalDateTime>()
-        val repository = repositoryReturning(semester, planData(programming))
-
-        for (time in listOf("2026-09-21T09:30:00Z", "2026-09-21T10:30:00Z")) {
-            loader(repository, clock = clockAt(time), daySwitchScheduler = WidgetDaySwitchScheduler { calls += it })
-                .states().first()
-        }
-
-        assertEquals(listOf(LocalDateTime.of(2026, 9, 21, 10, 0), LocalDateTime.of(2026, 9, 21, 12, 0)), calls)
     }
 
     @Test
     fun loaderKeepsTodayWhenTomorrowSwitchIsTurnedOff() = runTest {
-        val calls = mutableListOf<LocalDateTime>()
-
         val state = loader(
             repositoryReturning(semester, planData(programming)),
-            InMemorySettingsPreferences(initialPlanDisplay = PlanDisplaySettings.DEFAULT.copy(showTomorrowInEvening = false)),
-            clock = clockAt("2026-09-21T12:30:00Z"),
-            daySwitchScheduler = WidgetDaySwitchScheduler { calls += it }
+            preferencesWithTomorrow(false),
+            clock = clockAt("2026-09-21T12:30:00Z")
         ).states().first()
 
         assertTrue(state is WidgetUiState.Ready)
-        assertEquals(listOf(LocalDateTime.of(2026, 9, 22, 0, 0)), calls)
+    }
+
+    @Test
+    fun loaderPlansRefreshFromTodaysClassesAndTheTomorrowSetting() = runTest {
+        val planned = listOf(true, false).map { showTomorrow ->
+            val calls = mutableListOf<LocalDateTime>()
+            loader(
+                repositoryReturning(semester, planData(programming)),
+                preferencesWithTomorrow(showTomorrow),
+                clock = clockAt("2026-09-21T10:30:00Z"),
+                refreshScheduler = WidgetRefreshScheduler { calls += it }
+            ).states().first()
+            calls.single()
+        }
+
+        assertEquals(listOf(LocalDateTime.of(2026, 9, 21, 12, 0), LocalDateTime.of(2026, 9, 22, 0, 0)), planned)
     }
 
     @Test
     fun loaderPlansMidnightRefreshWithoutActiveSemester() = runTest {
-        val calls = mutableListOf<LocalDateTime>()
+        assertPlansMidnight(repositoryReturning(null, null))
+    }
 
-        loader(
-            repositoryReturning(null, null),
-            daySwitchScheduler = WidgetDaySwitchScheduler { calls += it }
-        ).states().first()
+    @Test
+    fun loaderPlansMidnightRefreshAfterReadFailure() = runTest {
+        assertPlansMidnight(repositoryFailingWith(IllegalStateException("database closed")))
+    }
 
-        assertEquals(listOf(LocalDateTime.of(2026, 9, 22, 0, 0)), calls)
+    @Test
+    fun loaderPlansMidnightRefreshWhenEveryStudyProgramIsHidden() = runTest {
+        assertPlansMidnight(
+            repositoryReturning(semester, planData(programming)),
+            InMemorySettingsPreferences(initialPlanDisplay = PlanDisplaySettings.DEFAULT.copy(hiddenProgramIds = setOf(2L, 3L)))
+        )
     }
 
     @Test
@@ -211,6 +204,19 @@ class WidgetPlanLoaderTest {
         assertTrue(cancelled)
     }
 
+    private suspend fun TestScope.assertPlansMidnight(
+        repository: Any,
+        preferences: InMemorySettingsPreferences = InMemorySettingsPreferences()
+    ) {
+        val calls = mutableListOf<LocalDateTime>()
+        loader(repository, preferences, refreshScheduler = WidgetRefreshScheduler { calls += it }).states().first()
+        assertEquals(listOf(LocalDateTime.of(2026, 9, 22, 0, 0)), calls)
+    }
+
+    private fun preferencesWithTomorrow(showTomorrow: Boolean) = InMemorySettingsPreferences(
+        initialPlanDisplay = PlanDisplaySettings.DEFAULT.copy(showTomorrowInEvening = showTomorrow)
+    )
+
     private fun planData(vararg classes: ClassEntity): SemesterWithData {
         val calendar = AcademicCalendarEntity(
             id = 1,
@@ -241,14 +247,14 @@ class WidgetPlanLoaderTest {
         repository: Any,
         preferences: InMemorySettingsPreferences = InMemorySettingsPreferences(),
         clock: Clock = Clock.fixed(Instant.parse("2026-09-21T08:00:00Z"), ZoneId.of("UTC")),
-        daySwitchScheduler: WidgetDaySwitchScheduler = WidgetDaySwitchScheduler {},
+        refreshScheduler: WidgetRefreshScheduler = WidgetRefreshScheduler {},
         timeTicks: Flow<Any?> = flowOf(Unit)
     ) = WidgetPlanLoader(
         semesterRepository = repository as SemesterRepository,
         activePlanSource = ActivePlanSource(repository, repository as ScheduleRepository, preferences, backgroundScope),
         activePlanProvider = ActivePlanProvider(),
         clock = clock,
-        daySwitchScheduler = daySwitchScheduler,
+        refreshScheduler = refreshScheduler,
         timeTicks = timeTicks
     )
 
