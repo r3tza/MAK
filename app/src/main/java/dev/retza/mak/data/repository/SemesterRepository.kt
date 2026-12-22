@@ -95,7 +95,7 @@ interface SemesterRepository {
     /**
      * Saves the wizard's semester, program, calendar and assignment in one transaction.
      * A new semester becomes active only when [activate] is true; an existing semester keeps
-     * its current activity.
+     * its current activity. Every other calendar of the semester takes the dates and first week of [calendar].
      */
     suspend fun saveSetupConfiguration(
         semester: SemesterRecord,
@@ -504,7 +504,12 @@ class RoomSemesterRepository(
                 studyPrograms.update(programEntity)
                 programEntity.id
             }
-            val calendarId = saveSetupCalendar(calendar.toEntity(), semesterId).id
+            val savedCalendar = saveSetupCalendar(calendar.toEntity(), semesterId)
+            val calendarId = savedCalendar.id
+            // The wizard has one date range, so programs with separate weeks follow its change too.
+            calendars.getForSemester(semesterId).filter { it.id != calendarId }.forEach { other ->
+                calendars.update(savedCalendar.copy(id = other.id))
+            }
             val existingAssignment = semesterPrograms.findByProgram(semesterId, studyProgramId)
             val semesterProgramId = if (existingAssignment == null) {
                 semesterPrograms.insert(

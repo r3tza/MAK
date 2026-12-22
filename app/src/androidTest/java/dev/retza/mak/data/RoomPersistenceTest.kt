@@ -433,6 +433,50 @@ class RoomPersistenceTest {
         assertEquals(before, backup().snapshot())
     }
 
+    @Test
+    fun savingTheSetupAgainMovesSeparateCalendarsToTheNewDates() = runBlocking {
+        database = openDatabase()
+        val repository = repository()
+        val source = database!!.semesterDao().insert(semester("Zimowy", true))
+        val main = insertProgram("Informatyka")
+        val separate = insertProgram("Chemia")
+        val sourceCalendar = insertCalendar(source)
+        insertAssignment(source, main, sourceCalendar)
+        insertAssignment(source, separate, insertCalendar(source))
+        val created = repository.saveSetupFromSemester(
+            semester = SemesterRecord(name = "Letni", isActive = false),
+            calendar = summerCalendar,
+            sourceSemesterId = source,
+            studyProgramIds = listOf(main, separate),
+            activate = false
+        )
+        val assignments = database!!.semesterProgramDao().getForSemester(created.semesterId)
+        val sourceCalendars = database!!.academicCalendarDao().getForSemester(source)
+        val newStart = LocalDate.of(2027, 3, 1)
+        val newEnd = LocalDate.of(2027, 7, 4)
+
+        repository.saveSetupConfiguration(
+            SemesterRecord(id = created.semesterId, name = "Letni", isActive = false),
+            StudyProgramRecord(id = main, name = "Informatyka", color = "#445566"),
+            summerCalendar.copy(
+                id = created.academicCalendarId,
+                semesterId = created.semesterId,
+                startDate = newStart,
+                endDate = newEnd,
+                firstWeekType = DomainWeekType.A
+            ),
+            activate = false
+        )
+
+        assertEquals(
+            List(2) { Triple(newStart, newEnd, WeekType.A) },
+            database!!.academicCalendarDao().getForSemester(created.semesterId)
+                .map { Triple(it.startDate, it.endDate, it.firstWeekType) }
+        )
+        assertEquals(assignments, database!!.semesterProgramDao().getForSemester(created.semesterId))
+        assertEquals(sourceCalendars, database!!.academicCalendarDao().getForSemester(source))
+    }
+
     private val summerCalendar = AcademicCalendarRecord(
         semesterId = 0L,
         startDate = LocalDate.of(2027, 2, 22),
